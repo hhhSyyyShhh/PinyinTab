@@ -76,15 +76,15 @@ source "$project_dir/shell/pinyintab.zsh"
 # Mock compadd to verify that an empty Rust result does not become an empty Zsh
 # candidate, which previously replaced the current word with a stray slash.
 typeset -ga captured_compadd
-compadd() { captured_compadd=("$@") }
+compadd() { captured_compadd=("$@"); }
 typeset -ga captured_message
-_message() { captured_message=("$@") }
+_message() { captured_message=("$@"); }
 cd "$PINYINTAB_MACOS_TEST_FIXTURE"
 PREFIX=does_not_exist
 words=(cat does_not_exist)
 captured_compadd=()
 _pinyintab_zsh_complete
-(( ${#captured_compadd[@]} == 0 )) || {
+((${#captured_compadd[@]} == 0)) || {
   print -u2 -- "FAIL: empty completion called compadd and may insert a slash"
   exit 1
 }
@@ -98,7 +98,7 @@ _pinyintab_language=all
 captured_compadd=()
 captured_message=()
 _pinyintab_zsh_complete
-(( ${#captured_compadd[@]} == 0 )) || {
+((${#captured_compadd[@]} == 0)) || {
   print -u2 -- "FAIL: cross-script ambiguity attempted to replace the query"
   exit 1
 }
@@ -107,10 +107,10 @@ _pinyintab_zsh_complete
   exit 1
 }
 [[ "${captured_message[2]-}" == *'test/'* &&
-   "${captured_message[2]-}" == *'图片/'* ]] || {
-  print -u2 -- "FAIL: cross-script ambiguity did not display both candidates"
-  exit 1
-}
+  "${captured_message[2]-}" == *'图片/'* ]] || {
+    print -u2 -- "FAIL: cross-script ambiguity did not display both candidates"
+    exit 1
+  }
 
 # Preserve a real Chinese prefix followed by an ambiguous Pinyin suffix too.
 # Both 乘法 and 除法 abbreviate to `cf`, so replacing the matches would
@@ -120,15 +120,15 @@ words=(python3 九九cf)
 captured_compadd=()
 captured_message=()
 _pinyintab_zsh_complete
-(( ${#captured_compadd[@]} == 0 )) || {
+((${#captured_compadd[@]} == 0)) || {
   print -u2 -- "FAIL: mixed ambiguity attempted to replace the Pinyin suffix"
   exit 1
 }
 [[ "${captured_message[2]-}" == *'九九乘法表.py'* &&
-   "${captured_message[2]-}" == *'九九除法表.py'* ]] || {
-  print -u2 -- "FAIL: mixed ambiguity did not display both candidates"
-  exit 1
-}
+  "${captured_message[2]-}" == *'九九除法表.py'* ]] || {
+    print -u2 -- "FAIL: mixed ambiguity did not display both candidates"
+    exit 1
+  }
 
 PREFIX=te
 words=(cd te)
@@ -136,7 +136,7 @@ _pinyintab_language=auto
 captured_compadd=()
 captured_message=()
 _pinyintab_zsh_complete
-(( ${#captured_message[@]} == 0 )) || {
+((${#captured_message[@]} == 0)) || {
   print -u2 -- "FAIL: unique English refinement remained ambiguous"
   exit 1
 }
@@ -150,7 +150,7 @@ words=(cd tu)
 captured_compadd=()
 captured_message=()
 _pinyintab_zsh_complete
-(( ${#captured_message[@]} == 0 )) || {
+((${#captured_message[@]} == 0)) || {
   print -u2 -- "FAIL: unique Pinyin refinement remained ambiguous"
   exit 1
 }

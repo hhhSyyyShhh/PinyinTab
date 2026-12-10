@@ -6,12 +6,12 @@ cd "$project_dir"
 
 target="${1:-}"
 case "$target" in
-    x86_64-unknown-linux-gnu|aarch64-apple-darwin)
-        ;;
-    *)
-        echo "Usage: $0 x86_64-unknown-linux-gnu|aarch64-apple-darwin" >&2
-        exit 2
-        ;;
+  x86_64-unknown-linux-gnu | aarch64-apple-darwin)
+    ;;
+  *)
+    echo "Usage: $0 x86_64-unknown-linux-gnu|aarch64-apple-darwin" >&2
+    exit 2
+    ;;
 esac
 
 version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
@@ -40,12 +40,12 @@ install -m 644 "$project_dir/LICENSE" "$stage_dir/LICENSE"
 
 tar -C "$project_dir/dist" -czf "$archive" "$package_name"
 (
-    cd "$project_dir/dist"
-    if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum "$(basename "$archive")" >"$(basename "$archive").sha256"
-    else
-        shasum -a 256 "$(basename "$archive")" >"$(basename "$archive").sha256"
-    fi
+  cd "$project_dir/dist"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$(basename "$archive")" >"$(basename "$archive").sha256"
+  else
+    shasum -a 256 "$(basename "$archive")" >"$(basename "$archive").sha256"
+  fi
 )
 
 echo "Created: $archive"

@@ -2,8 +2,8 @@
 set -euo pipefail
 
 if [[ "$(uname -s)" != "Linux" ]]; then
-    echo "error: this test entrypoint is for Linux" >&2
-    exit 1
+  echo "error: this test entrypoint is for Linux" >&2
+  exit 1
 fi
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,7 @@ cargo build --release --locked
 
 echo "[3/4] Bash completion compatibility tests"
 PINYINTAB_BINARY="$project_dir/target/release/ptab" \
-    "$project_dir/scripts/test-completion.sh"
+  "$project_dir/scripts/test-completion.sh"
 
 echo "[4/4] Environment information"
 "$project_dir/target/release/ptab" doctor
