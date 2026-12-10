@@ -11,20 +11,29 @@ state="$XDG_STATE_HOME/pinyintab/activation"
 
 shell_name="${1:-bash}"
 case "$shell_name" in
-    bash) program=(bash --noprofile --norc -c); label=Bash ;;
-    zsh) program=(zsh -f -c); label=Zsh ;;
-    *) exit 2 ;;
+  bash)
+    program=(bash --noprofile --norc -c)
+    label=Bash
+    ;;
+  zsh)
+    program=(zsh -f -c)
+    label=Zsh
+    ;;
+  *) exit 2 ;;
 esac
 entry="$project_dir/shell/pinyintab.$shell_name"
 run() { "${program[@]}" 'source "$1" && eval "$2"' "$shell_name" "$entry" "$1"; }
 mode() { [[ "$(run 'ptab status')" == "PinyinTab completion: $1 ($label)${2:+ [$2]}" ]]; }
-off() { run 'ptab off' >/dev/null; mode OFF; }
+off() {
+  run 'ptab off' >/dev/null
+  mode OFF
+}
 
 mode OFF
 [[ "$(run 'ptab on >/dev/null; ptab status')" == "PinyinTab completion: ON ($label) [current]" ]]
 mode OFF
 if run 'ptab on --startup --until-reboot' >/dev/null 2>&1; then
-    echo 'FAIL: incompatible options were accepted' >&2; exit 1
+  echo 'FAIL: incompatible options were accepted' >&2; exit 1
 fi
 [[ ! -e "$state" ]]
 

@@ -12,17 +12,17 @@ mkdir -p "$HOME"
 printf '%s\n' 'export PINYINTAB_TEST_SETTING=preserved' >"$HOME/.bashrc"
 
 fail() {
-    echo "FAIL: $*" >&2
-    exit 1
+  echo "FAIL: $*" >&2
+  exit 1
 }
 
 status_in_clean_bash() {
-    bash --noprofile --norc -c 'source "$HOME/.bashrc"; ptab status'
+  bash --noprofile --norc -c 'source "$HOME/.bashrc"; ptab status'
 }
 
 [[ -x "$project_dir/target/release/ptab" ]] || {
-    echo "error: build target/release/ptab before running this test" >&2
-    exit 2
+  echo "error: build target/release/ptab before running this test" >&2
+  exit 2
 }
 
 # A normal installation must load the management command without taking over
@@ -36,83 +36,83 @@ status_in_clean_bash() {
 [[ -x "$HOME/.local/share/pinyintab/update.sh" ]] || fail "installed updater is missing"
 grep -Fq '# >>> PinyinTab >>>' "$HOME/.bashrc" || fail "managed startup block is missing"
 if grep -Fq 'ptab on >/dev/null' "$HOME/.bashrc"; then
-    fail "default installation enabled completion automatically"
+  fail "default installation enabled completion automatically"
 fi
 [[ "$(status_in_clean_bash)" == 'PinyinTab completion: OFF (Bash)' ]] || {
-    fail "new Bash session did not start with completion disabled"
+  fail "new Bash session did not start with completion disabled"
 }
 
 # Automatic activation remains available as an explicit opt-in. Reinstalling
 # must replace, rather than duplicate, the managed configuration block.
 "$project_dir/install.sh" --shell bash --enable-on-startup >/dev/null
 [[ "$(grep -Fc '# >>> PinyinTab >>>' "$HOME/.bashrc")" == 1 ]] || {
-    fail "managed startup block was duplicated"
+  fail "managed startup block was duplicated"
 }
 [[ "$(status_in_clean_bash)" == 'PinyinTab completion: ON (Bash) [startup]' ]] || {
-    fail "opt-in Bash session did not start with completion enabled"
+  fail "opt-in Bash session did not start with completion enabled"
 }
 
 # Reinstalling removes legacy unconditional startup lines, but keeps a
 # preference explicitly saved by the user or installer.
 "$project_dir/install.sh" --shell bash >/dev/null
 if grep -Fq 'ptab on >/dev/null' "$HOME/.bashrc"; then
-    fail "reinstall did not remove the previous automatic activation"
+  fail "reinstall did not remove the previous automatic activation"
 fi
 [[ "$(status_in_clean_bash)" == 'PinyinTab completion: ON (Bash) [startup]' ]] ||
-    fail "reinstall lost the saved activation mode"
+  fail "reinstall lost the saved activation mode"
 bash --noprofile --norc -c 'source "$HOME/.bashrc"; ptab off >/dev/null'
 [[ "$(status_in_clean_bash)" == 'PinyinTab completion: OFF (Bash)' ]] ||
-    fail "off did not cancel startup activation"
+  fail "off did not cancel startup activation"
 grep -Fq 'PINYINTAB_TEST_SETTING=preserved' "$HOME/.bashrc" || {
-    fail "unrelated Bash configuration was not preserved"
+  fail "unrelated Bash configuration was not preserved"
 }
 grep -Fq 'PINYINTAB_TEST_SETTING=preserved' "$HOME/.bashrc.pinyintab.bak" || {
-    fail "initial Bash configuration backup is missing"
+  fail "initial Bash configuration backup is missing"
 }
 
 if "$project_dir/install.sh" --no-modify-shell --enable-on-startup >/dev/null 2>&1; then
-    fail "conflicting installer options were accepted"
+  fail "conflicting installer options were accepted"
 fi
 
 "$project_dir/uninstall.sh" >/dev/null
 grep -Fq 'PINYINTAB_TEST_SETTING=preserved' "$HOME/.bashrc" || {
-    fail "uninstaller removed unrelated Bash configuration"
+  fail "uninstaller removed unrelated Bash configuration"
 }
 if grep -Fq '# >>> PinyinTab >>>' "$HOME/.bashrc"; then
-    fail "uninstaller left the managed startup block behind"
+  fail "uninstaller left the managed startup block behind"
 fi
 [[ ! -e "$HOME/.local/bin/ptab" ]] || fail "uninstaller left the binary behind"
 [[ ! -e "$HOME/.local/state/pinyintab/activation" ]] || fail "uninstaller left activation state behind"
 
 if command -v zsh >/dev/null 2>&1; then
-    export HOME="$temporary_root/zsh-home"
-    export PINYINTAB_INSTALL_ROOT="$HOME/.local"
-    mkdir -p "$HOME"
-    : >"$HOME/.zshrc"
+  export HOME="$temporary_root/zsh-home"
+  export PINYINTAB_INSTALL_ROOT="$HOME/.local"
+  mkdir -p "$HOME"
+  : >"$HOME/.zshrc"
 
-    "$project_dir/install.sh" --shell zsh >/dev/null
-    zsh_status="$(zsh -f -c 'source "$HOME/.zshrc"; ptab status')"
-    [[ "$zsh_status" == 'PinyinTab completion: OFF (Zsh)' ]] || {
-        fail "new Zsh session did not start with completion disabled"
-    }
+  "$project_dir/install.sh" --shell zsh >/dev/null
+  zsh_status="$(zsh -f -c 'source "$HOME/.zshrc"; ptab status')"
+  [[ "$zsh_status" == 'PinyinTab completion: OFF (Zsh)' ]] || {
+    fail "new Zsh session did not start with completion disabled"
+  }
 
-    "$project_dir/install.sh" --shell zsh --enable-on-startup >/dev/null
-    zsh_status="$(zsh -f -c 'source "$HOME/.zshrc"; ptab status')"
-    [[ "$zsh_status" == 'PinyinTab completion: ON (Zsh) [startup]' ]] || {
-        fail "opt-in Zsh session did not start with completion enabled"
-    }
+  "$project_dir/install.sh" --shell zsh --enable-on-startup >/dev/null
+  zsh_status="$(zsh -f -c 'source "$HOME/.zshrc"; ptab status')"
+  [[ "$zsh_status" == 'PinyinTab completion: ON (Zsh) [startup]' ]] || {
+    fail "opt-in Zsh session did not start with completion enabled"
+  }
 
-    # Zsh can intentionally keep its configuration outside HOME.
-    export ZDOTDIR="$temporary_root/zsh-config"
-    mkdir -p "$ZDOTDIR"
-    printf '%s\n' 'export PINYINTAB_ZDOTDIR_PRESERVED=1' >"$ZDOTDIR/.zshrc"
-    "$project_dir/install.sh" --shell zsh >/dev/null
-    grep -Fq '# >>> PinyinTab >>>' "$ZDOTDIR/.zshrc" || fail "ZDOTDIR was ignored"
-    bash "$HOME/.local/share/pinyintab/uninstall.sh" >/dev/null
-    grep -Fq 'PINYINTAB_ZDOTDIR_PRESERVED=1' "$ZDOTDIR/.zshrc" || fail "ZDOTDIR user configuration was removed"
-    if grep -Fq '# >>> PinyinTab >>>' "$ZDOTDIR/.zshrc"; then
-        fail "ZDOTDIR managed block survived uninstall"
-    fi
+  # Zsh can intentionally keep its configuration outside HOME.
+  export ZDOTDIR="$temporary_root/zsh-config"
+  mkdir -p "$ZDOTDIR"
+  printf '%s\n' 'export PINYINTAB_ZDOTDIR_PRESERVED=1' >"$ZDOTDIR/.zshrc"
+  "$project_dir/install.sh" --shell zsh >/dev/null
+  grep -Fq '# >>> PinyinTab >>>' "$ZDOTDIR/.zshrc" || fail "ZDOTDIR was ignored"
+  bash "$HOME/.local/share/pinyintab/uninstall.sh" >/dev/null
+  grep -Fq 'PINYINTAB_ZDOTDIR_PRESERVED=1' "$ZDOTDIR/.zshrc" || fail "ZDOTDIR user configuration was removed"
+  if grep -Fq '# >>> PinyinTab >>>' "$ZDOTDIR/.zshrc"; then
+    fail "ZDOTDIR managed block survived uninstall"
+  fi
 fi
 
 echo "PASS: PinyinTab installer startup-policy tests"

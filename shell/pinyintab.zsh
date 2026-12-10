@@ -16,7 +16,8 @@ _pinyintab_commands=(
   chmod chown chgrp ln readlink realpath tee cut tr tar gzip gunzip unzip
   sudo env command exec source pushd zsh
 )
-(( ${+PINYINTAB_EXTRA_COMMANDS} )) && _pinyintab_commands+=("${PINYINTAB_EXTRA_COMMANDS[@]}")
+((${+PINYINTAB_EXTRA_COMMANDS})) &&
+  _pinyintab_commands+=("${PINYINTAB_EXTRA_COMMANDS[@]}")
 source "${${(%):-%x}:A:h}/keybindings.zsh"
 
 # Preserve ordinary executable/PATH completion when no path was typed.
@@ -37,7 +38,7 @@ _pinyintab_zsh_redirect() {
   # The redirect hook also receives heredoc delimiters and file descriptors.
   # Only operators whose operand is a path may query the filesystem.
   case "${compstate[redirect]-}" in
-    '<'|'>'|'>>'|'<>'|'>|'|'&>'|'&>>') ;;
+    '<' | '>' | '>>' | '<>' | '>|' | '&>' | '&>>') ;;
     *) return 0 ;;
   esac
   local _pinyintab_context_filter=--paths
@@ -69,17 +70,23 @@ _pinyintab_zsh_complete() {
 
   [[ -x "$_pinyintab_binary" ]] || return 0
   if [[ -n "${_pinyintab_context_filter-}" ]]; then
-    output="$("$_pinyintab_binary" complete --language "$_pinyintab_language" "$PWD" "$current" "$_pinyintab_context_filter" 2>/dev/null)"
+    output="$(
+      "$_pinyintab_binary" complete --language "$_pinyintab_language" \
+        "$PWD" "$current" "$_pinyintab_context_filter" 2>/dev/null
+    )"
   else
     request_words=("${words[@]}")
     cursor=${CURRENT:-${#words[@]}}
     request_words[$cursor]="$current"
-    output="$("$_pinyintab_binary" complete-command --language "$_pinyintab_language" "$PWD" "$((cursor - 1))" "${request_words[@]}" 2>/dev/null)"
+    output="$(
+      "$_pinyintab_binary" complete-command --language "$_pinyintab_language" \
+        "$PWD" "$((cursor - 1))" "${request_words[@]}" 2>/dev/null
+    )"
   fi
   [[ -n "$output" ]] || return 0
   candidates=("${(@f)output}")
   # An empty result must never be passed as a candidate to compadd.
-  (( ${#candidates[@]} > 0 )) || return 0
+  ((${#candidates[@]} > 0)) || return 0
   # -U is required because the real Chinese candidate does not literally start
   # with the pinyin text currently present in PREFIX.
   #
@@ -87,7 +94,7 @@ _pinyintab_zsh_complete() {
   # directly to compadd would erase part or all of the user's Pinyin. Display a
   # read-only candidate list instead; after the user types enough to make the
   # result unique, the normal compadd path below inserts the real filename.
-  if (( ${#candidates[@]} > 1 )); then
+  if ((${#candidates[@]} > 1)); then
     if [[ "$_pinyintab_language" != auto ]]; then
       # Explicit cross-script switches must not replace a complete Chinese
       # name with the accidental Latin common prefix of several counterparts.
@@ -97,7 +104,8 @@ _pinyintab_zsh_complete() {
     _pinyintab_common_prefix "${candidates[@]}"
     common_prefix="$REPLY"
     if [[ -z "$common_prefix" ||
-          ( "$current" == "$common_prefix"* && "$current" != "$common_prefix" ) ]]; then
+      ("$current" == "$common_prefix"* &&
+      "$current" != "$common_prefix") ]]; then
       _message -r "${(j:  :)candidates}"
       return 0
     fi
@@ -110,14 +118,14 @@ _pinyintab_zsh_complete() {
       files+=("$candidate")
     fi
   done
-  (( ${#files[@]} > 0 )) && compadd -U -f -- "${files[@]}"
-  (( ${#directories[@]} > 0 )) && compadd -U -f -S '' -- "${directories[@]}"
+  ((${#files[@]} > 0)) && compadd -U -f -- "${files[@]}"
+  ((${#directories[@]} > 0)) && compadd -U -f -S '' -- "${directories[@]}"
   return 0
 }
 
 _pinyintab_enable() {
   local command
-  if (( ! $+functions[compdef] )); then
+  if ((! $+functions[compdef])); then
     autoload -Uz compinit
     compinit -D || return 1
   fi
@@ -147,10 +155,13 @@ _pinyintab_disable() {
   done
 
   unset '_comps[-default-]'
-  [[ -n "$_pinyintab_saved_default" ]] && _comps[-default-]="$_pinyintab_saved_default"
+  [[ -n "$_pinyintab_saved_default" ]] &&
+    _comps[-default-]="$_pinyintab_saved_default"
   unset '_comps[-command-]' '_comps[-redirect-]'
-  [[ -n "$_pinyintab_saved_command" ]] && _comps[-command-]="$_pinyintab_saved_command"
-  [[ -n "$_pinyintab_saved_redirect" ]] && _comps[-redirect-]="$_pinyintab_saved_redirect"
+  [[ -n "$_pinyintab_saved_command" ]] &&
+    _comps[-command-]="$_pinyintab_saved_command"
+  [[ -n "$_pinyintab_saved_redirect" ]] &&
+    _comps[-redirect-]="$_pinyintab_saved_redirect"
   _pinyintab_zsh_restore_keys
   _pinyintab_active=0
 }
@@ -161,9 +172,10 @@ ptab() {
   local caller
   # Shell state commands accept no operands; reject typos before changing state.
   case "${1:-}" in
-    off|status|doctor|version|--version|-V)
+    off | status | doctor | version | --version | -V)
       if [[ $# -gt 1 ]]; then
-        printf '%s\n' "error: $1 does not accept extra arguments" "Try 'ptab --help'." >&2
+        printf '%s\n' "error: $1 does not accept extra arguments" \
+          "Try 'ptab --help'." >&2
         return 2
       fi
       ;;
@@ -174,11 +186,12 @@ ptab() {
       shift
       caller="${funcfiletrace[1]-}"
       if [[ $# == 0 ]] &&
-          _pinyintab_has_legacy_call "${caller%:*}" "${caller##*:}"; then
+        _pinyintab_has_legacy_call "${caller%:*}" "${caller##*:}"; then
         _pinyintab_legacy_on
       else
         _pinyintab_policy_on "$@"
-      fi ;;
+      fi
+      ;;
     off) _pinyintab_policy_off ;;
     status) _pinyintab_policy_status Zsh ;;
     doctor)
@@ -186,13 +199,13 @@ ptab() {
       echo "shell: zsh ${ZSH_VERSION}"
       ptab status
       ;;
-    version|--version|-V)
+    version | --version | -V)
       "$_pinyintab_binary" version
       ;;
-    alias|complete|complete-command|update)
+    alias | complete | complete-command | update)
       "$_pinyintab_binary" "$@"
       ;;
-    help|--help|-h|'')
+    help | --help | -h | '')
       # One binary-owned reference keeps help consistent across both shells.
       if [[ $# -gt 0 ]]; then shift; fi
       "$_pinyintab_binary" help "$@"

@@ -22,10 +22,10 @@ _pinyintab_zsh_select() {
   # Restore only immediately after our completion, at the unchanged cursor.
   # Typing, moving the cursor, accepting a line or starting another argument
   # makes the current text the new query, rather than editing an old argument.
-  if (( _pinyintab_snapshot_valid )) &&
-      [[ "$BUFFER" == "$_pinyintab_result_buffer" &&
-         "$CURSOR" == "$_pinyintab_result_cursor" &&
-         "$LASTWIDGET" == (_pinyintab_zsh_tab|_pinyintab_zsh_chinese|_pinyintab_zsh_english) ]]; then
+  if ((_pinyintab_snapshot_valid)) &&
+    [[ "$BUFFER" == "$_pinyintab_result_buffer" &&
+      "$CURSOR" == "$_pinyintab_result_cursor" &&
+      "$LASTWIDGET" == (_pinyintab_zsh_tab|_pinyintab_zsh_chinese|_pinyintab_zsh_english) ]]; then
     BUFFER="$_pinyintab_query_buffer"
     CURSOR=$_pinyintab_query_cursor
   else
@@ -40,8 +40,14 @@ _pinyintab_zsh_select() {
   _pinyintab_language=auto
 }
 
-_pinyintab_zsh_chinese() { _pinyintab_language=chinese; _pinyintab_zsh_select; }
-_pinyintab_zsh_english() { _pinyintab_language=english; _pinyintab_zsh_select; }
+_pinyintab_zsh_chinese() {
+  _pinyintab_language=chinese
+  _pinyintab_zsh_select
+}
+_pinyintab_zsh_english() {
+  _pinyintab_language=english
+  _pinyintab_zsh_select
+}
 
 _pinyintab_zsh_filtered_complete() {
   if [[ "${compstate[context]-}" == redirect ]]; then

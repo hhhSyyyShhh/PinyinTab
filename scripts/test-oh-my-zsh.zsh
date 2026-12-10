@@ -17,7 +17,7 @@ unset XDG_STATE_HOME
 
 source "$project_dir/pinyintab.plugin.zsh"
 
-if (( ! _pinyintab_active )); then
+if ((! _pinyintab_active)); then
   print -u2 -- "FAIL: plugin entry point did not enable PinyinTab"
   exit 1
 fi

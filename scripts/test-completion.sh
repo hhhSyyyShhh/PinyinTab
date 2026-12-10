@@ -22,13 +22,13 @@ touch "$PINYINTAB_BASH_TEST_FIXTURE/README.md"
 touch "$PINYINTAB_BASH_TEST_FIXTURE/.隐藏文件"
 
 fail() {
-    echo "FAIL: $*" >&2
-    exit 1
+  echo "FAIL: $*" >&2
+  exit 1
 }
 
 contains_line() {
-    local output="$1" expected="$2"
-    grep -Fqx -- "$expected" <<<"$output" || fail "missing completion: $expected"
+  local output="$1" expected="$2"
+  grep -Fqx -- "$expected" <<<"$output" || fail "missing completion: $expected"
 }
 
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" ce)"
@@ -51,7 +51,7 @@ contains_line "$result" "九九测试程序.py"
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" 九九cf --files)"
 contains_line "$result" "九九乘法表.py"
 if grep -Fqx -- "九九测试程序.py" <<<"$result"; then
-    fail "mixed Chinese+pinyin input did not narrow candidates"
+  fail "mixed Chinese+pinyin input did not narrow candidates"
 fi
 
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" 九九cs --files)"
@@ -66,7 +66,7 @@ contains_line "$result" "乘法口诀表.py"
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" cfkjb --java-classes)"
 contains_line "$result" "乘法口诀表"
 if grep -Fq '.class' <<<"$result"; then
-    fail "java class completion included the .class suffix"
+  fail "java class completion included the .class suffix"
 fi
 
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" 测)"
@@ -106,7 +106,7 @@ contains_line "$result" "录屏 2026-07-17.mov"
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" ce --directories)"
 contains_line "$result" "测试目录/"
 if grep -Fqx -- "测试.py" <<<"$result"; then
-    fail "directory-only completion returned a file"
+  fail "directory-only completion returned a file"
 fi
 
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" nihao --files)"
@@ -117,7 +117,7 @@ contains_line "$result" "你好/"
 
 result="$($binary complete "$PINYINTAB_BASH_TEST_FIXTURE" '')"
 if grep -Fqx -- ".隐藏文件" <<<"$result"; then
-    fail "empty input unexpectedly returned a hidden file"
+  fail "empty input unexpectedly returned a hidden file"
 fi
 
 export PINYINTAB_BINARY="$binary"
@@ -179,16 +179,16 @@ contains_line "$(printf '%s\n' "${COMPREPLY[@]}")" "测试.py"
 complete -W 'original-value' python3
 before_spec="$(complete -p python3)"
 if help complete 2>/dev/null | grep -q -- '-I'; then
-    complete -W 'original-command' -I
-    before_initial="$(complete -p -I)"
+  complete -W 'original-command' -I
+  before_initial="$(complete -p -I)"
 fi
 ptab on >/dev/null
 if help complete 2>/dev/null | grep -q -- '-I'; then
-    [[ "$(complete -p -I)" == *'_pinyintab_complete'* ]] || fail "initial command hook missing"
+  [[ "$(complete -p -I)" == *'_pinyintab_complete'* ]] || fail "initial command hook missing"
 fi
 ptab off >/dev/null
 if help complete 2>/dev/null | grep -q -- '-I'; then
-    [[ "$(complete -p -I)" == "$before_initial" ]] || fail "initial command hook not restored"
+  [[ "$(complete -p -I)" == "$before_initial" ]] || fail "initial command hook not restored"
 fi
 after_spec="$(complete -p python3)"
 [[ "$before_spec" == "$after_spec" ]] || fail "ptab off did not restore previous completion"
