@@ -68,6 +68,7 @@ def fixture(
     )
     binary.chmod(0o755)
     for source in [
+        "common.sh",
         "commands.sh",
         "pinyintab.bash",
         "pinyintab.zsh",
@@ -244,6 +245,9 @@ def run_case(
             ).read_bytes()
             assert (prefix / "share/pinyintab/activation.sh").read_bytes() == (
                 PROJECT / "shell/activation.sh"
+            ).read_bytes()
+            assert (prefix / "share/pinyintab/common.sh").read_bytes() == (
+                PROJECT / "shell/common.sh"
             ).read_bytes()
             assert (prefix / "share/pinyintab/commands.sh").read_bytes() == (
                 PROJECT / "shell/commands.sh"

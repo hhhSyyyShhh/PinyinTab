@@ -96,7 +96,7 @@ if ! binary_version="$("$binary" version 2>&1)"; then
 fi
 
 integrations=(
-  commands.sh activation.sh
+  common.sh commands.sh activation.sh
   pinyintab.bash pinyintab.zsh
   keybindings.bash keybindings.zsh
 )

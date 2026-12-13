@@ -15,7 +15,7 @@ share_dir="$prefix/share/pinyintab"
   exit 1
 }
 integrations=(
-  commands.sh activation.sh
+  common.sh commands.sh activation.sh
   pinyintab.bash pinyintab.zsh
   keybindings.bash keybindings.zsh
 )

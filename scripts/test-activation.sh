@@ -42,6 +42,15 @@ off() {
   mode OFF
 }
 
+# 两种终端共用入口，诊断信息仍应显示实际运行的 Shell。
+report="$(run 'ptab doctor')"
+[[ "$report" == *"shell: $shell_name "* ]]
+[[ "$report" == *"OFF ($label)"* ]]
+if run 'ptab status unexpected' >/dev/null 2>&1; then
+  echo 'FAIL: status accepted extra arguments' >&2
+  exit 1
+fi
+
 mode OFF
 [[ "$(run 'ptab on >/dev/null; ptab status')" == "PinyinTab completion: ON ($label) [current]" ]]
 mode OFF

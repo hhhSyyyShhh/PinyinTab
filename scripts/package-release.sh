@@ -27,12 +27,14 @@ install -m 755 "$project_dir/install.sh" "$stage_dir/install.sh"
 install -m 755 "$project_dir/uninstall.sh" "$stage_dir/uninstall.sh"
 install -m 755 "$project_dir/scripts/install-online.sh" "$stage_dir/update.sh"
 install -m 755 "$project_dir/scripts/apply-update.sh" "$stage_dir/apply-update.sh"
-install -m 644 "$project_dir/shell/pinyintab.bash" "$stage_dir/shell/pinyintab.bash"
-install -m 644 "$project_dir/shell/pinyintab.zsh" "$stage_dir/shell/pinyintab.zsh"
-install -m 644 "$project_dir/shell/commands.sh" "$stage_dir/shell/commands.sh"
-install -m 644 "$project_dir/shell/activation.sh" "$stage_dir/shell/activation.sh"
-install -m 644 "$project_dir/shell/keybindings.bash" "$stage_dir/shell/keybindings.bash"
-install -m 644 "$project_dir/shell/keybindings.zsh" "$stage_dir/shell/keybindings.zsh"
+integrations=(
+  common.sh commands.sh activation.sh
+  pinyintab.bash pinyintab.zsh
+  keybindings.bash keybindings.zsh
+)
+for name in "${integrations[@]}"; do
+  install -m 644 "$project_dir/shell/$name" "$stage_dir/shell/$name"
+done
 install -m 644 "$project_dir/README.md" "$stage_dir/README.md"
 install -m 644 "$project_dir/README.zh-CN.md" "$stage_dir/README.zh-CN.md"
 install -m 644 "$project_dir/README.en.md" "$stage_dir/README.en.md"

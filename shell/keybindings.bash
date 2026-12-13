@@ -6,12 +6,10 @@ _pinyintab_saved_key_sequences=()
 _pinyintab_saved_key_types=()
 _pinyintab_saved_key_values=()
 _pinyintab_next_language=auto
-_pinyintab_snapshot_valid=0
 _pinyintab_query_line=''
 _pinyintab_query_point=0
 _pinyintab_result_line=''
 _pinyintab_result_point=0
-_pinyintab_did_complete=0
 
 # 记下原始输入，切换语言时按需还原。
 # Save or restore input before completing.

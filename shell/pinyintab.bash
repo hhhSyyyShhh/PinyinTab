@@ -1,17 +1,17 @@
 # PinyinTab Bash integration. Source this file; do not execute it directly.
 
-_pinyintab_binary="${PINYINTAB_BINARY:-$HOME/.local/bin/ptab}"
-_pinyintab_active=0
-_pinyintab_saved_default=""
-_pinyintab_saved_initial=""
-_pinyintab_saved_specs=()
 _pinyintab_dir="${BASH_SOURCE[0]%/*}"
 if [[ "$_pinyintab_dir" == "${BASH_SOURCE[0]}" ]]; then
   _pinyintab_dir=.
 fi
-# shellcheck source=shell/commands.sh
-source "$_pinyintab_dir/commands.sh"
-source "$_pinyintab_dir/keybindings.bash"
+_pinyintab_shell=Bash
+_pinyintab_shell_version="bash $BASH_VERSION"
+_pinyintab_saved_initial=""
+_pinyintab_saved_specs=()
+
+# shellcheck source=shell/common.sh
+source "$_pinyintab_dir/common.sh" || return 1
+source "$_pinyintab_dir/keybindings.bash" || return 1
 
 # 把当前命令交给程序并收集补全结果。
 # Collect completion results for the current Bash word.
@@ -143,57 +143,6 @@ _pinyintab_disable() {
   done
   _pinyintab_bash_restore_keys
   _pinyintab_active=0
-}
-
-source "$_pinyintab_dir/activation.sh"
-
-# 按用户的指令开关补全或运行程序。
-# Handle shell state locally and forward other commands.
-ptab() {
-  # Shell state commands accept no operands; reject typos before changing state.
-  case "${1:-}" in
-    off | status | doctor | version | --version | -V)
-      if [[ $# -gt 1 ]]; then
-        printf '%s\n' "error: $1 does not accept extra arguments" \
-          "Try 'ptab --help'." >&2
-        return 2
-      fi
-      ;;
-  esac
-  case "${1:-}" in
-    on)
-      shift
-      if [[ $# == 0 ]] &&
-        _pinyintab_has_legacy_call \
-          "${BASH_SOURCE[1]-}" "${BASH_LINENO[0]-}"; then
-        _pinyintab_legacy_on
-      else
-        _pinyintab_policy_on "$@"
-      fi
-      ;;
-    off) _pinyintab_policy_off ;;
-    status) _pinyintab_policy_status Bash ;;
-    doctor)
-      "$_pinyintab_binary" doctor
-      echo "shell: bash ${BASH_VERSION}"
-      ptab status
-      ;;
-    version | --version | -V)
-      "$_pinyintab_binary" version
-      ;;
-    alias | complete | complete-command | update)
-      "$_pinyintab_binary" "$@"
-      ;;
-    help | --help | -h | '')
-      # One binary-owned reference keeps help consistent across both shells.
-      if [[ $# -gt 0 ]]; then shift; fi
-      "$_pinyintab_binary" help "$@"
-      ;;
-    *)
-      printf '%s\n' "error: unknown command: $1" "Try 'ptab --help'." >&2
-      return 2
-      ;;
-  esac
 }
 
 if [[ $- == *i* && ${_pinyintab_prompt_registered:-0} == 0 ]]; then
