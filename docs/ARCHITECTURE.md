@@ -144,3 +144,19 @@ PinyinTab 补全：python3 ceshi.py<Tab> → python3 测试.py
 ```
 
 Linux Release 在 Ubuntu 22.04、Ubuntu 24.04 与 CentOS Stream 9 上执行同一归档的安装和补全测试，运行时基线为 glibc 2.34。平台差异主要存在于 Shell 补全 API、安装配置文件和二进制目标格式，不在拼音匹配算法本身。
+
+## Request flow in 0.7.0
+
+Both integrations source `shell/commands.sh` before binding completion.
+`PINYINTAB_EXTRA_COMMANDS` extends that array. The shell passes the directory,
+word index and words to `complete-command`. `src/cli.rs` validates the index.
+`src/context.rs` identifies special positions and expression modes before
+`src/rules.rs` checks a separate option and its next argument. The first valid
+user rule overrides the ordinary option defaults. Rules are data, read on
+demand from a regular UTF-8 file of up to 64 KiB. Invalid rows are skipped.
+A standalone `--` ends option lookup. Attached values such as `--flag=value`
+are outside this three-column format.
+
+`src/completion/mod.rs` filters directory entries and tries the real name
+before full Pinyin, initials and mixed input. The shell inserts real paths.
+See the [custom option examples](../README.en.md#custom-options-v070-source-build).

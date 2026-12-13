@@ -1,5 +1,7 @@
 use std::process::Command;
 
+/// 在独立进程里执行一条测试指令。
+/// Run a test command in a separate process.
 fn run(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_ptab"))
         .args(args)
@@ -7,6 +9,8 @@ fn run(args: &[&str]) -> std::process::Output {
         .unwrap()
 }
 
+/// 检查错误位置和非路径参数不会产生候选。
+/// Command protocol rejects bad indices and non path contexts.
 #[test]
 fn command_protocol_rejects_bad_indices_and_non_path_contexts() {
     for args in [
@@ -26,6 +30,8 @@ fn command_protocol_rejects_bad_indices_and_non_path_contexts() {
     }
 }
 
+/// 检查正常路径和目录缺失时的结果。
+/// Command protocol returns paths and reports missing directories.
 #[test]
 fn command_protocol_returns_paths_and_reports_missing_directories() {
     let result = run(&[
@@ -48,6 +54,8 @@ fn command_protocol_returns_paths_and_reports_missing_directories() {
     assert!(!result.stderr.is_empty());
 }
 
+/// 检查语言选项和命令参数分开传递。
+/// Language selection keeps protocol data and command context separate.
 #[test]
 fn language_selection_keeps_protocol_data_and_command_context_separate() {
     let directory = format!("{}/demo-source", env!("CARGO_MANIFEST_DIR"));
@@ -94,6 +102,8 @@ fn language_selection_keeps_protocol_data_and_command_context_separate() {
     );
 }
 
+/// 检查帮助别名都能正常打印内容。
+/// Help aliases use stdout and succeed.
 #[test]
 fn help_aliases_use_stdout_and_succeed() {
     let expected = run(&["--help"]).stdout;
@@ -126,6 +136,8 @@ fn help_aliases_use_stdout_and_succeed() {
     assert!(!text.contains("complete-command <"));
 }
 
+/// 检查可以查看中文帮助和进阶帮助。
+/// Chinese and advanced help are available.
 #[test]
 fn chinese_and_advanced_help_are_available() {
     let general = run(&["help", "zh"]);
@@ -139,11 +151,15 @@ fn chinese_and_advanced_help_are_available() {
         assert!(result.status.success());
         assert!(result.stderr.is_empty());
         let text = String::from_utf8(result.stdout).unwrap();
-        assert!(text.contains("ptab complete-command <directory> <word-index> <words...>"));
+        assert!(
+            text.contains("ptab complete-command <directory> <word-index> <words...>")
+        );
         assert!(text.contains("--executables"));
     }
 }
 
+/// 检查错误提示不会被当成候选。
+/// Invalid help arguments are diagnostics not candidates.
 #[test]
 fn invalid_help_arguments_are_diagnostics_not_candidates() {
     for args in [
@@ -161,6 +177,8 @@ fn invalid_help_arguments_are_diagnostics_not_candidates() {
     }
 }
 
+/// 检查开关操作需要先加载终端脚本。
+/// Shell state commands require the loaded integration.
 #[test]
 fn shell_state_commands_require_the_loaded_integration() {
     for name in ["on", "off", "status"] {
@@ -173,6 +191,8 @@ fn shell_state_commands_require_the_loaded_integration() {
     }
 }
 
+/// 检查信息命令能拒绝多余参数。
+/// Info commands reject extra arguments.
 #[test]
 fn info_commands_reject_extra_arguments() {
     for name in ["doctor", "version", "--version", "-V"] {
@@ -192,6 +212,8 @@ fn info_commands_reject_extra_arguments() {
     }
 }
 
+/// 检查输错命令后能看到用法提示。
+/// Unknown commands return actionable usage errors.
 #[test]
 fn unknown_commands_return_actionable_usage_errors() {
     let result = run(&["does-not-exist"]);
@@ -219,6 +241,8 @@ fn unknown_commands_return_actionable_usage_errors() {
     }
 }
 
+/// 检查更新操作会保护源码目录。
+/// Update rejects arguments and never updates a source checkout.
 #[test]
 fn update_rejects_arguments_and_never_updates_a_source_checkout() {
     let extra = run(&["update", "unexpected"]);
@@ -232,6 +256,8 @@ fn update_rejects_arguments_and_never_updates_a_source_checkout() {
         .contains("installed release"));
 }
 
+/// 检查已安装版本会传回更新脚本的错误码。
+/// Installed update dispatches its own helper and preserves failure status.
 #[test]
 fn installed_update_dispatches_its_own_helper_and_preserves_failure_status() {
     use std::fs;
@@ -247,6 +273,8 @@ fn installed_update_dispatches_its_own_helper_and_preserves_failure_status() {
     fs::create_dir(&root).unwrap();
     struct Cleanup(std::path::PathBuf);
     impl Drop for Cleanup {
+        /// 测试结束时清理临时目录。
+        /// Remove the temporary test directory.
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }

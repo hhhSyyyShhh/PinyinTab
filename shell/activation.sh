@@ -6,6 +6,8 @@ _pinyintab_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/pinyintab"
 [[ "$_pinyintab_state_dir" == /* ]] ||
   _pinyintab_state_dir="$HOME/.local/state/pinyintab"
 
+# 找出能区分这次开机的标记。
+# Identify the current boot.
 _pinyintab_get_boot_id() {
   [[ -n "$_pinyintab_boot_id" ]] && return 0
   case "$OSTYPE" in
@@ -21,6 +23,8 @@ _pinyintab_get_boot_id() {
   [[ -n "$_pinyintab_boot_id" ]]
 }
 
+# 读出各个终端共用的开关设置。
+# Read the shared activation settings.
 _pinyintab_read_policy() {
   local record=''
   _pinyintab_shared=off
@@ -46,6 +50,8 @@ _pinyintab_read_policy() {
 }
 
 # Replace the small record atomically; concurrent requests are last-write-wins.
+# 把新的开关设置保存到文件。
+# Save activation settings atomically.
 _pinyintab_write_policy() (
   umask 077
   local pending
@@ -59,6 +65,8 @@ _pinyintab_write_policy() (
 
 # An unchanged v0.6.1 managed startup block calls plain ptab on. Interpret
 # only that exact call as a startup preference; never rewrite a user's rc.
+# 检查这一行是否来自旧版自动配置。
+# Recognize the old managed startup line.
 _pinyintab_legacy_line() {
   [[ -f "$1" ]] || return 1
   awk -v line="$2" '
@@ -69,6 +77,8 @@ _pinyintab_legacy_line() {
     ' "$1"
 }
 
+# 判断旧版配置是否正在打开补全。
+# Identify a call from the old startup block.
 _pinyintab_has_legacy_call() {
   case "$1" in
     "$HOME/.bashrc" | "${ZDOTDIR:-$HOME}/.zshrc")
@@ -78,6 +88,8 @@ _pinyintab_has_legacy_call() {
   esac
 }
 
+# 按旧版习惯保存并启用自动补全。
+# Migrate a legacy activation preference.
 _pinyintab_legacy_on() {
   if [[ ! -e "$_pinyintab_state_dir/activation" ]]; then
     _pinyintab_write_policy startup || return 1
@@ -85,20 +97,24 @@ _pinyintab_legacy_on() {
   _pinyintab_sync
 }
 
+# 根据保存的设置打开或关闭补全。
+# Apply the effective activation state.
 _pinyintab_sync() {
   _pinyintab_read_policy
   _pinyintab_mode="$_pinyintab_shared"
   if [[ "$_pinyintab_mode" == off && "$_pinyintab_local" == 1 ]]; then
     _pinyintab_mode=current
   fi
-  if [[ "$_pinyintab_mode" == off ]]; then
-    if [[ "$_pinyintab_active" == 1 ]]; then _pinyintab_disable; fi
-  else
-    if [[ "$_pinyintab_active" == 0 ]]; then _pinyintab_enable || return 1; fi
-  fi
+  case "$_pinyintab_mode:${_pinyintab_active:-0}" in
+    off:1) _pinyintab_disable ;;
+    off:0) return 0 ;;
+    *:0) _pinyintab_enable || return 1 ;;
+  esac
   return 0
 }
 
+# 按用户选择决定补全要开多久。
+# Enable completion for the requested duration.
 _pinyintab_policy_on() {
   if [[ $# -gt 1 ]]; then
     printf '%s\n' 'Usage: ptab on [--until-reboot | --startup]' >&2
@@ -131,6 +147,8 @@ _pinyintab_policy_on() {
   printf 'PinyinTab completion: ON [%s]\n' "$_pinyintab_mode"
 }
 
+# 关闭当前和共享设置中的拼音补全。
+# Clear local and shared activation.
 _pinyintab_policy_off() {
   _pinyintab_read_policy
   if [[ "$_pinyintab_shared" != off ]]; then
@@ -141,6 +159,8 @@ _pinyintab_policy_off() {
   printf '%s\n' 'PinyinTab completion: OFF'
 }
 
+# 告诉用户补全是否开启和生效多久。
+# Report the current activation scope.
 _pinyintab_policy_status() {
   _pinyintab_sync || return 1
   if [[ "$_pinyintab_active" == 1 ]]; then
@@ -151,6 +171,8 @@ _pinyintab_policy_status() {
 }
 
 # Preserve the previous command's exit status for the user's prompt.
+# 显示新提示符前同步开关并保留退出状态。
+# Refresh Bash state while preserving the previous exit status.
 _pinyintab_prompt_sync() {
   local previous_status=$?
   _pinyintab_sync || :
@@ -158,6 +180,8 @@ _pinyintab_prompt_sync() {
 }
 
 # Nonzero precmd hooks in Zsh would skip later hooks.
+# 显示新提示符前同步补全开关。
+# Refresh Zsh state before the prompt.
 _pinyintab_zsh_prompt_sync() {
   _pinyintab_sync || :
 }

@@ -147,6 +147,16 @@ cd pinyintab-v0.6.4-aarch64-apple-darwin
 bash install.sh
 ```
 
+**安装完成后，请新开一个终端窗口。如果通过 SSH 连接服务器，请退出后重新登录。**
+安装脚本把加载命令写进了启动文件，当前窗口还没读到这处改动。请在新窗口执行
+
+```bash
+ptab on
+ptab status
+```
+
+看到 `ON` 就可以按 Tab 补全了。想留在当前窗口，可以先运行安装末尾显示的 `source` 命令，再执行上面两行。
+
 </details>
 
 <details>
@@ -170,9 +180,51 @@ cd pinyintab-v0.6.4-x86_64-unknown-linux-gnu
 bash install.sh
 ```
 
+**安装完成后，请新开一个终端窗口。如果通过 SSH 连接服务器，请退出后重新登录。**
+安装脚本把加载命令写进了启动文件，当前窗口还没读到这处改动。请在新窗口执行
+
+```bash
+ptab on
+ptab status
+```
+
+看到 `ON` 就可以按 Tab 补全了。想留在当前窗口，可以先运行安装末尾显示的 `source` 命令，再执行上面两行。
+
 </details>
 
-手动安装后重新打开终端，运行 `ptab version` 和 `ptab on`。SHA-256 用于完整性校验，安装包及校验文件仍应来自可信来源。
+CentOS 使用 Bash 且按默认路径安装时，也可以在当前终端直接执行
+
+```bash
+source "$HOME/.local/share/pinyintab/pinyintab.bash"
+ptab on
+ptab status
+```
+
+Zsh 请把文件名换成 `pinyintab.zsh`。如果安装时指定了 `--no-modify-shell`，每次新开窗口都需要手动加载。
+
+SHA-256 用于完整性校验，安装包及校验文件仍应来自可信来源。
+
+### 让自己的命令按参数补全（v0.7.0 源码版）
+
+假设当前目录有 `说明.txt` 和 `说明资料/`。在 Bash 或 Zsh 启动文件的 PinyinTab 加载行**之前**加入 `PINYINTAB_EXTRA_COMMANDS=(myviewer)`，然后新开终端并运行 `ptab on`。把 `myviewer` 换成你的命令名。
+
+在 `~/.config/pinyintab/rules.conf` 里每行写一条规则。若 `XDG_CONFIG_HOME` 是绝对路径，就使用它代替 `~/.config`。保存后下次补全即生效。
+
+```text
+myviewer --label text
+myviewer --input file
+myviewer --cache dir
+myviewer --output path
+```
+
+| 输入后按 Tab | 结果 |
+| --- | --- |
+| `myviewer --label shuoming` | 标签是普通文字，保留原输入 |
+| `myviewer --input shuoming` | 只匹配文件 `说明.txt` |
+| `myviewer --cache shuoming` | 只匹配目录 `说明资料/` |
+| `myviewer --output shuoming` | 文件和目录都可选 |
+
+规则只管紧跟独立选项的一个参数。按命令名和选项精确匹配，第一条有效规则优先。`#` 后可写注释。`--` 后停止识别选项。未配置时，`--username`、`--port`、`--password`、`--timeout`、`--count` 后默认跳过路径补全。未知命令的普通参数仍可尝试匹配路径。
 
 ### 更新已安装版本
 

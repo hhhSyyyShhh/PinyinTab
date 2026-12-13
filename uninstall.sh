@@ -5,6 +5,8 @@ readonly INSTALL_ROOT="${PINYINTAB_INSTALL_ROOT:-$HOME/.local}"
 readonly START_MARKER="# >>> PinyinTab >>>"
 readonly END_MARKER="# <<< PinyinTab <<<"
 
+# 只移除本项目写入的启动设置。
+# Remove the managed startup block.
 remove_startup_block() {
   local rc_file="$1"
   local temp_file

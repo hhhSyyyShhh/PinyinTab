@@ -3,6 +3,7 @@ use std::env;
 #[cfg(target_os = "linux")]
 use std::{fs, process::Command};
 
+/// 列出程序版本和电脑的系统信息。
 /// Build the diagnostic report printed by `ptab doctor`.
 pub(crate) fn doctor_report() -> String {
     let report = format!(
@@ -18,6 +19,8 @@ pub(crate) fn doctor_report() -> String {
     report
 }
 
+/// 补充系统发行版和运行库信息。
+/// Append linux details.
 #[cfg(target_os = "linux")]
 fn append_linux_details(mut report: String) -> String {
     if let Some(distribution) = linux_distribution() {
@@ -31,11 +34,13 @@ fn append_linux_details(mut report: String) -> String {
     report
 }
 
+/// 把程序名称和版本号拼成一行。
 /// Build the compact version string printed by `ptab version`.
 pub(crate) fn version_report() -> String {
     format!("PinyinTab {}", env!("CARGO_PKG_VERSION"))
 }
 
+/// 从系统文件读出发行版名称。
 /// Read the human-friendly Linux distribution name used in bug reports.
 #[cfg(target_os = "linux")]
 fn linux_distribution() -> Option<String> {
@@ -43,6 +48,7 @@ fn linux_distribution() -> Option<String> {
     parse_os_release_value(&os_release, "PRETTY_NAME")
 }
 
+/// 查询系统正在用的运行库版本。
 /// Ask libc's standard configuration utility for the runtime glibc version.
 #[cfg(target_os = "linux")]
 fn linux_libc() -> Option<String> {
@@ -58,6 +64,8 @@ fn linux_libc() -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
+/// 从系统信息里取出指定项目的值。
+/// Parse os release value.
 #[cfg(target_os = "linux")]
 fn parse_os_release_value(contents: &str, key: &str) -> Option<String> {
     let prefix = format!("{key}=");
@@ -75,6 +83,8 @@ fn parse_os_release_value(contents: &str, key: &str) -> Option<String> {
 mod tests {
     use super::{doctor_report, version_report};
 
+    /// 检查诊断结果是否包含版本和系统信息。
+    /// Doctor contains release and platform information.
     #[test]
     fn doctor_contains_release_and_platform_information() {
         let report = doctor_report();
@@ -83,6 +93,8 @@ mod tests {
         assert!(report.contains("mode: shell completion"));
     }
 
+    /// 检查显示的版本与项目版本是否一致。
+    /// Version uses the cargo package version.
     #[test]
     fn version_uses_the_cargo_package_version() {
         assert_eq!(
@@ -91,6 +103,8 @@ mod tests {
         );
     }
 
+    /// 检查能否从系统文件读出发行版名称。
+    /// Parses pretty name from os release.
     #[cfg(target_os = "linux")]
     #[test]
     fn parses_pretty_name_from_os_release() {

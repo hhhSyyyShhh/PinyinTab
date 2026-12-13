@@ -4,6 +4,13 @@ All notable changes to PinyinTab are documented here. The project follows Semant
 
 ## [Unreleased]
 
+### Completion and installation
+
+- Share command registration between Bash and Zsh via `shell/commands.sh`.
+- Classify common non-path options and support per-command rules in `rules.conf`.
+- Show both a new-session check and the exact command to load this session.
+- Split request handling, context checks and file matching into smaller functions.
+
 ### Documentation
 
 - Shortened the bilingual project description and public documentation; installation, verification and compatibility instructions are retained.

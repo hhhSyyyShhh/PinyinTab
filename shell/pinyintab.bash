@@ -5,64 +5,80 @@ _pinyintab_active=0
 _pinyintab_saved_default=""
 _pinyintab_saved_initial=""
 _pinyintab_saved_specs=()
-_pinyintab_commands=(
-  cd python python3 python3.10 python3.11 python3.12 python3.13 python3.14
-  cat vim vi nano less head tail
-  cp mv rm touch mkdir rmdir java javac julia node ruby perl bash sh
-  cargo rustc gcc clang swift swiftc
-  ls stat file wc sort uniq diff du find grep egrep fgrep sed awk gawk
-  chmod chown chgrp ln readlink realpath tee cut tr tar gzip gunzip unzip
-  sudo env command exec source pushd zsh
-)
-# Additional local tools are opt-in. Nothing is installed or executed.
-if declare -p PINYINTAB_EXTRA_COMMANDS >/dev/null 2>&1; then
-  _pinyintab_commands+=("${PINYINTAB_EXTRA_COMMANDS[@]}")
+_pinyintab_dir="${BASH_SOURCE[0]%/*}"
+if [[ "$_pinyintab_dir" == "${BASH_SOURCE[0]}" ]]; then
+  _pinyintab_dir=.
 fi
-source "${BASH_SOURCE[0]%/*}/keybindings.bash"
+# shellcheck source=shell/commands.sh
+source "$_pinyintab_dir/commands.sh"
+source "$_pinyintab_dir/keybindings.bash"
 
+# 把当前命令交给程序并收集补全结果。
+# Collect completion results for the current Bash word.
 _pinyintab_complete() {
-  local current candidate previous='' command_word=0 \
-    language="$_pinyintab_next_language"
+  local current="${COMP_WORDS[COMP_CWORD]}"
+  local language="$_pinyintab_next_language"
+  local candidate
+
   _pinyintab_next_language=auto
   _pinyintab_did_complete=1
-  current="${COMP_WORDS[COMP_CWORD]}"
   COMPREPLY=()
-
   if [[ ! -x "$_pinyintab_binary" ]]; then
     return 0
   fi
 
+  # 按行接收候选，文件名里的空格也会保留。
   while IFS= read -r candidate; do
-    COMPREPLY[${#COMPREPLY[@]}]="$candidate"
-  done < <(
-    "$_pinyintab_binary" complete-command --language "$language" \
-      "$PWD" "$COMP_CWORD" "${COMP_WORDS[@]}" 2>/dev/null
-  )
-  compopt -o filenames 2>/dev/null || true
-  if [[ "$COMP_CWORD" == 0 ]]; then
-    command_word=1
-  else
-    previous="${COMP_WORDS[COMP_CWORD - 1]}"
-    case "$previous" in
-      '|' | '||' | '&&' | ';' | '&' | '(') command_word=1 ;;
-    esac
+    COMPREPLY+=("$candidate")
+  done < <(_pinyintab_request "$language")
+
+  _pinyintab_options "$current" "$language"
+}
+
+# 把目录、光标位置和整行词组交给程序。
+# Pass the directory, word index and words to the binary.
+_pinyintab_request() {
+  local language="$1"
+  "$_pinyintab_binary" complete-command --language "$language" \
+    "$PWD" "$COMP_CWORD" "${COMP_WORDS[@]}" 2>/dev/null
+}
+
+# 判断光标现在是否要输入命令名。
+# Check whether the cursor is in command position.
+_pinyintab_command_position() {
+  if ((COMP_CWORD == 0)); then
+    return 0
   fi
-  if [[ "$language" != auto || "$current" == */* ||
-    "$command_word" == 0 ]]; then
-    # Rust already includes literal paths. Native filename fallback would
-    # reinsert English files on a Chinese-only miss, or turn a deliberately
-    # excluded grep pattern / heredoc delimiter back into a filename.
+
+  local previous="${COMP_WORDS[COMP_CWORD - 1]}"
+  case "$previous" in
+    '|' | '||' | '&&' | ';' | '&' | '(') return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# 告诉终端怎样显示候选和处理空格。
+# Configure fallback, listing and trailing spaces.
+_pinyintab_options() {
+  local current="$1"
+  local language="$2"
+  local candidate
+  compopt -o filenames 2>/dev/null || true
+
+  # 路径被规则排除后，不能让默认补全器又把它加回来。
+  if [[ "$language" != auto || "$current" == */* ]] ||
+    ! _pinyintab_command_position; then
     compopt +o default +o bashdefault 2>/dev/null || true
   fi
+
   if [[ "$language" != auto && ${#COMPREPLY[@]} -gt 1 ]]; then
-    # Display, do not insert Readline's unrelated literal common prefix.
-    # This is UI output only; the Rust candidate protocol stays unchanged.
     printf '\n'
     printf '%s  ' "${COMPREPLY[@]}"
     printf '\n'
     COMPREPLY=()
     return 0
   fi
+
   for candidate in "${COMPREPLY[@]-}"; do
     if [[ "$candidate" == */ ]]; then
       compopt -o nospace 2>/dev/null || true
@@ -71,6 +87,8 @@ _pinyintab_complete() {
   done
 }
 
+# 保存原有设置并打开拼音补全。
+# Save the original settings and enable completion.
 _pinyintab_enable() {
   local command spec index
   _pinyintab_saved_specs=()
@@ -97,6 +115,8 @@ _pinyintab_enable() {
   _pinyintab_active=1
 }
 
+# 关闭拼音补全并恢复原有设置。
+# Restore the previous completion settings.
 _pinyintab_disable() {
   local command spec index
   if help complete 2>/dev/null | grep -q -- '-D'; then
@@ -125,8 +145,10 @@ _pinyintab_disable() {
   _pinyintab_active=0
 }
 
-source "${BASH_SOURCE[0]%/*}/activation.sh"
+source "$_pinyintab_dir/activation.sh"
 
+# 按用户的指令开关补全或运行程序。
+# Handle shell state locally and forward other commands.
 ptab() {
   # Shell state commands accept no operands; reject typos before changing state.
   case "${1:-}" in
@@ -178,6 +200,8 @@ if [[ $- == *i* && ${_pinyintab_prompt_registered:-0} == 0 ]]; then
   if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == 'declare -a'* ]]; then
     PROMPT_COMMAND+=(_pinyintab_prompt_sync)
   else
+    # 这个分支只处理字符串，数组在上一个分支单独处理。
+    # shellcheck disable=SC2178,SC2128
     PROMPT_COMMAND="_pinyintab_prompt_sync${PROMPT_COMMAND:+;${PROMPT_COMMAND}}"
   fi
   _pinyintab_prompt_registered=1

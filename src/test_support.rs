@@ -13,6 +13,8 @@ pub(crate) struct TestDirectory {
 }
 
 impl TestDirectory {
+    /// 给这次测试新建一个独立的临时目录。
+    /// Create a temporary directory for this test.
     pub(crate) fn new(label: &str) -> Self {
         let sequence = NEXT_TEST_DIRECTORY.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
@@ -23,12 +25,16 @@ impl TestDirectory {
         Self { path }
     }
 
+    /// 取出当前测试目录的完整路径。
+    /// Borrow the test directory path.
     pub(crate) fn path(&self) -> &Path {
         &self.path
     }
 }
 
 impl Drop for TestDirectory {
+    /// 测试用完后自动清理临时目录。
+    /// Remove the temporary test directory.
     fn drop(&mut self) {
         // The path is constructed internally from the system temporary root,
         // process ID and an atomic sequence; it never accepts a caller path.

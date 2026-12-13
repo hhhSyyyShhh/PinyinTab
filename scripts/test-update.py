@@ -4,6 +4,7 @@
 All writes, including the mock installation and HOME, live in one temporary
 directory. No GitHub credentials, current shell or real installation are used.
 """
+
 import hashlib
 import io
 import json
@@ -20,9 +21,22 @@ PROJECT = Path(__file__).resolve().parent.parent
 CHECKS = 0
 
 
-def fixture(root, *, tag="v0.6.0", bad_hash=False, fail_download=False,
-            bad_doctor=False, missing=False, unsafe=False, link=False,
-            http2_error="", error_code=16, fail_fallback=False):
+# 搭建一次更新所需的临时安装环境。
+# Create a disposable installation for an update.
+def fixture(
+    root,
+    *,
+    tag="v0.6.0",
+    bad_hash=False,
+    fail_download=False,
+    bad_doctor=False,
+    missing=False,
+    unsafe=False,
+    link=False,
+    http2_error="",
+    error_code=16,
+    fail_fallback=False,
+):
     prefix = root / "prefix"
     share = prefix / "share/pinyintab"
     share.mkdir(parents=True)
@@ -37,16 +51,30 @@ def fixture(root, *, tag="v0.6.0", bad_hash=False, fail_download=False,
     state = root / "home/.local/state/pinyintab"
     state.mkdir(parents=True)
     (state / "activation").write_text("startup\n")
-    target = "aarch64-apple-darwin" if os.uname().sysname == "Darwin" else "x86_64-unknown-linux-gnu"
+    target = (
+        "aarch64-apple-darwin"
+        if os.uname().sysname == "Darwin"
+        else "x86_64-unknown-linux-gnu"
+    )
     name = f"pinyintab-{tag}-{target}"
     package = root / name
     (package / "bin").mkdir(parents=True)
     (package / "shell").mkdir()
     binary = package / "bin/ptab"
-    binary.write_text("#!/bin/sh\n" + ("[ \"$1\" != doctor ] || exit 1\n" if bad_doctor else "")
-                      + f"echo 'PinyinTab {tag[1:]}'\n")
+    binary.write_text(
+        "#!/bin/sh\n"
+        + ('[ "$1" != doctor ] || exit 1\n' if bad_doctor else "")
+        + f"echo 'PinyinTab {tag[1:]}'\n"
+    )
     binary.chmod(0o755)
-    for source in ["pinyintab.bash", "pinyintab.zsh", "keybindings.bash", "keybindings.zsh", "activation.sh"]:
+    for source in [
+        "commands.sh",
+        "pinyintab.bash",
+        "pinyintab.zsh",
+        "keybindings.bash",
+        "keybindings.zsh",
+        "activation.sh",
+    ]:
         shutil.copy2(PROJECT / "shell" / source, package / "shell" / source)
     shutil.copy2(PROJECT / "scripts/install-online.sh", package / "update.sh")
     shutil.copy2(PROJECT / "scripts/apply-update.sh", package / "apply-update.sh")
@@ -71,7 +99,7 @@ def fixture(root, *, tag="v0.6.0", bad_hash=False, fail_download=False,
     tools = root / "tools"
     tools.mkdir()
     mock = tools / "curl"
-    mock.write_text('''#!/usr/bin/env python3
+    mock.write_text("""#!/usr/bin/env python3
 import os, pathlib, shutil, sys
 root = pathlib.Path(os.environ["UPDATE_FIXTURE"])
 args = sys.argv[1:]
@@ -96,75 +124,142 @@ if url.endswith("/releases/latest"):
     shutil.copyfile(root / "metadata", output)
 else:
     shutil.copyfile(root / url.rsplit("/", 1)[-1], output)
-''')
+""")
     mock.chmod(0o755)
     scratch = root / "scratch"
     scratch.mkdir()
-    env = dict(os.environ, HOME=str(root / "home"), TMPDIR=str(scratch),
-               PINYINTAB_INSTALL_ROOT=str(prefix), UPDATE_FIXTURE=str(root),
-               PATH=str(tools) + os.pathsep + os.environ["PATH"],
-               FAIL_DOWNLOAD="1" if fail_download else "0",
-               MOCK_HTTP2_ERROR=http2_error, MOCK_HTTP2_CODE=str(error_code),
-               MOCK_FAIL_FALLBACK="1" if fail_fallback else "0", TERM="xterm")
+    env = dict(
+        os.environ,
+        HOME=str(root / "home"),
+        TMPDIR=str(scratch),
+        PINYINTAB_INSTALL_ROOT=str(prefix),
+        UPDATE_FIXTURE=str(root),
+        PATH=str(tools) + os.pathsep + os.environ["PATH"],
+        FAIL_DOWNLOAD="1" if fail_download else "0",
+        MOCK_HTTP2_ERROR=http2_error,
+        MOCK_HTTP2_CODE=str(error_code),
+        MOCK_FAIL_FALLBACK="1" if fail_fallback else "0",
+        TERM="xterm",
+    )
     env.pop("PINYINTAB_REPOSITORY", None)
     return prefix, env, scratch
 
 
-def run_case(label, *, current="0.5.1", success=True, changed=True, locked=False, tty=False, **options):
+# 运行一个更新场景并检查结果。
+# Exercise one update scenario.
+def run_case(
+    label,
+    *,
+    current="0.5.1",
+    success=True,
+    changed=True,
+    locked=False,
+    tty=False,
+    **options,
+):
     global CHECKS
     with tempfile.TemporaryDirectory(prefix="pinyintab-update-test-") as directory:
         root = Path(directory)
         prefix, env, scratch = fixture(root, **options)
         if locked:
             (prefix / ".pinyintab-update-lock").mkdir()
-        command = ["bash", str(PROJECT / "scripts/install-online.sh"), "--update", current]
+        command = [
+            "bash",
+            str(PROJECT / "scripts/install-online.sh"),
+            "--update",
+            current,
+        ]
         if tty:
             master, slave = pty.openpty()
             try:
-                result = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=slave,
-                                        text=True, timeout=20)
+                result = subprocess.run(
+                    command,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=slave,
+                    text=True,
+                    timeout=20,
+                )
             finally:
                 os.close(slave)
                 os.close(master)
         else:
             result = subprocess.run(command, env=env, capture_output=True, text=True)
-        assert (result.returncode == 0) == success, (label, result.stdout, result.stderr)
-        calls = [json.loads(line) for line in (root / "curl-args").read_text().splitlines()]
-        assert sum("--progress-bar" in call for call in calls) == int(tty), (label, calls)
+        assert (result.returncode == 0) == success, (
+            label,
+            result.stdout,
+            result.stderr,
+        )
+        calls = [
+            json.loads(line) for line in (root / "curl-args").read_text().splitlines()
+        ]
+        assert sum("--progress-bar" in call for call in calls) == int(tty), (
+            label,
+            calls,
+        )
         fallback = [call for call in calls if "--http1.1" in call]
         assert len(fallback) == int(bool(options.get("http2_error"))), (label, calls)
         if fallback:
             call = fallback[0]
             assert call[call.index("--retry") + 1] == "0", (label, call)
-            assert "--tlsv1.2" in call and call[call.index("--proto") + 1] == "=https", (label, call)
+            assert (
+                "--tlsv1.2" in call and call[call.index("--proto") + 1] == "=https"
+            ), (label, call)
         if not tty:
             assert "[1/4]" in result.stderr
             if changed and success:
-                assert "[2/4]" in result.stderr and "[3/4]" in result.stderr and "[4/4]" in result.stderr
+                assert (
+                    "[2/4]" in result.stderr
+                    and "[3/4]" in result.stderr
+                    and "[4/4]" in result.stderr
+                )
             if options.get("fail_fallback"):
-                assert "installed files were not changed" in result.stderr and "[4/4]" not in result.stderr
+                assert (
+                    "installed files were not changed" in result.stderr
+                    and "[4/4]" not in result.stderr
+                )
         expected = options.get("tag", "v0.6.0")[1:] if changed and success else "0.5.1"
-        actual = subprocess.check_output([str(prefix / "bin/ptab"), "version"], text=True)
+        actual = subprocess.check_output(
+            [str(prefix / "bin/ptab"), "version"], text=True
+        )
         assert actual.strip() == f"PinyinTab {expected}", (label, actual)
-        assert (prefix / "share/pinyintab/personal.toml").read_text() == "keep = true\n", label
+        assert (
+            prefix / "share/pinyintab/personal.toml"
+        ).read_text() == "keep = true\n", label
         assert (root / "home/.zshrc").read_text() == "# unchanged startup\n", label
-        assert (root / "home/.local/state/pinyintab/activation").read_text() == "startup\n", label
+        assert (
+            root / "home/.local/state/pinyintab/activation"
+        ).read_text() == "startup\n", label
         assert not list(scratch.iterdir()), (label, "download staging was not cleaned")
-        assert not list(prefix.glob(".pinyintab-update.*")), (label, "transaction staging remains")
+        assert not list(prefix.glob(".pinyintab-update.*")), (
+            label,
+            "transaction staging remains",
+        )
         if not locked:
             assert not (prefix / ".pinyintab-update-lock").exists(), label
         if changed and success:
             assert (prefix / "share/pinyintab/update.sh").is_file(), label
-            assert (prefix / "share/pinyintab/pinyintab.bash").read_bytes() == (PROJECT / "shell/pinyintab.bash").read_bytes()
-            assert (prefix / "share/pinyintab/activation.sh").read_bytes() == (PROJECT / "shell/activation.sh").read_bytes()
+            assert (prefix / "share/pinyintab/pinyintab.bash").read_bytes() == (
+                PROJECT / "shell/pinyintab.bash"
+            ).read_bytes()
+            assert (prefix / "share/pinyintab/activation.sh").read_bytes() == (
+                PROJECT / "shell/activation.sh"
+            ).read_bytes()
+            assert (prefix / "share/pinyintab/commands.sh").read_bytes() == (
+                PROJECT / "shell/commands.sh"
+            ).read_bytes()
         else:
-            assert (prefix / "share/pinyintab/pinyintab.bash").read_text() == "old integration\n", label
+            assert (
+                prefix / "share/pinyintab/pinyintab.bash"
+            ).read_text() == "old integration\n", label
         assert not (root / "escape").exists(), label
         if not changed and success:
             assert len((root / "requests").read_text().splitlines()) == 1, label
         CHECKS += 1
 
 
+# 检查更新成功和失败时的处理。
+# Exercise successful and failed updates.
 def main():
     global CHECKS
     run_case("verified update")
@@ -176,7 +271,12 @@ def main():
     run_case("HTTP/2 metadata fallback", http2_error="metadata")
     run_case("HTTP/2 archive fallback", http2_error="archive")
     run_case("HTTP/2 checksum stream fallback", http2_error="checksum", error_code=92)
-    run_case("HTTP/1.1 fallback fails", http2_error="archive", fail_fallback=True, success=False)
+    run_case(
+        "HTTP/1.1 fallback fails",
+        http2_error="archive",
+        fail_fallback=True,
+        success=False,
+    )
     run_case("bad checksum", bad_hash=True, success=False)
     run_case("startup check rollback", bad_doctor=True, success=False)
     run_case("missing helper", missing=True, success=False)
@@ -189,24 +289,40 @@ def main():
     for entry in ["binary", "bash", "zsh"]:
         if entry != "binary" and not shutil.which(entry):
             continue
-        with tempfile.TemporaryDirectory(prefix="pinyintab-update-dispatch-") as directory:
+        with tempfile.TemporaryDirectory(
+            prefix="pinyintab-update-dispatch-"
+        ) as directory:
             root = Path(directory)
             prefix, env, scratch = fixture(root, tag="v99.0.0")
             binary = prefix / "bin/ptab"
             shutil.copy2(PROJECT / "target/release/ptab", binary)
-            shutil.copy2(PROJECT / "scripts/install-online.sh", prefix / "share/pinyintab/update.sh")
+            shutil.copy2(
+                PROJECT / "scripts/install-online.sh",
+                prefix / "share/pinyintab/update.sh",
+            )
             env["PINYINTAB_BINARY"] = str(binary)
             env["PINYINTAB_INSTALL_ROOT"] = "/pinyintab-wrong-prefix-must-not-be-used"
             command = [str(binary), "update"]
             if entry != "binary":
                 integration = PROJECT / f"shell/pinyintab.{entry}"
-                command = [entry, "-c", 'source "$1"; ptab update', "test", str(integration)]
+                command = [
+                    entry,
+                    "-c",
+                    'source "$1"; ptab update',
+                    "test",
+                    str(integration),
+                ]
             result = subprocess.run(command, env=env, capture_output=True, text=True)
             assert result.returncode == 0, (entry, result.stdout, result.stderr)
-            assert subprocess.check_output([str(binary), "version"], text=True).strip() == "PinyinTab 99.0.0"
+            assert (
+                subprocess.check_output([str(binary), "version"], text=True).strip()
+                == "PinyinTab 99.0.0"
+            )
             assert not list(scratch.iterdir()), entry
             CHECKS += 1
-    print(f"PASS: {CHECKS} offline update checks (download, SHA-256, rollback, cleanup, configuration)")
+    print(
+        f"PASS: {CHECKS} offline update checks (download, SHA-256, rollback, cleanup, configuration)"
+    )
 
 
 if __name__ == "__main__":

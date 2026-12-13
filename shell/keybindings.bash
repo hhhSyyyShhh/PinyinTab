@@ -13,6 +13,8 @@ _pinyintab_result_line=''
 _pinyintab_result_point=0
 _pinyintab_did_complete=0
 
+# 记下原始输入，切换语言时按需还原。
+# Save or restore input before completing.
 _pinyintab_readline_before() {
   local language="$1"
   if [[ "$language" != auto && "$_pinyintab_snapshot_valid" == 1 &&
@@ -27,9 +29,27 @@ _pinyintab_readline_before() {
   _pinyintab_next_language="$language"
   _pinyintab_did_complete=0
 }
-_pinyintab_readline_auto() { _pinyintab_readline_before auto; }
-_pinyintab_readline_chinese() { _pinyintab_readline_before chinese; }
-_pinyintab_readline_english() { _pinyintab_readline_before english; }
+
+# 按下补全键时选用自动模式。
+# Request automatic language selection.
+_pinyintab_readline_auto() {
+  _pinyintab_readline_before auto
+}
+
+# 准备只查名字中含有汉字的项目。
+# Request names containing Han characters.
+_pinyintab_readline_chinese() {
+  _pinyintab_readline_before chinese
+}
+
+# 准备只查名字中没有汉字的项目。
+# Request names without Han characters.
+_pinyintab_readline_english() {
+  _pinyintab_readline_before english
+}
+
+# 记住补全后的命令和光标位置。
+# Record the resulting buffer and cursor.
 _pinyintab_readline_after() {
   _pinyintab_result_line="$READLINE_LINE"
   _pinyintab_result_point=$READLINE_POINT
@@ -37,9 +57,33 @@ _pinyintab_readline_after() {
   _pinyintab_next_language=auto
 }
 
+# 保存一个快捷键原有的操作。
+# Save one existing key binding.
+_pinyintab_save_key() {
+  local map="$1" key="$2" index="$3"
+  local kind definition saved
+  saved=''
+  kind=''
+  for kind in p s X; do
+    while IFS= read -r definition; do
+      if [[ "$definition" == "\"$key\":"* ]]; then
+        saved="$definition"
+        break
+      fi
+    done < <(bind -m "$map" -"$kind" 2>/dev/null)
+    [[ -n "$saved" ]] && break
+  done
+  _pinyintab_saved_key_maps[$index]="$map"
+  _pinyintab_saved_key_sequences[$index]="$key"
+  _pinyintab_saved_key_types[$index]="$kind"
+  _pinyintab_saved_key_values[$index]="$saved"
+}
+
+# 保存原按键并绑定补全和语言切换键。
+# Save and install Readline bindings.
 _pinyintab_bash_install_keys() {
   [[ $- == *i* && ${BASH_VERSINFO[0]} -ge 5 ]] || return 0
-  local map key kind definition saved index=0
+  local map key index=0
   _pinyintab_saved_key_maps=()
   _pinyintab_saved_key_sequences=()
   _pinyintab_saved_key_types=()
@@ -47,21 +91,7 @@ _pinyintab_bash_install_keys() {
   for map in emacs-standard vi-insert; do
     for key in '\C-i' '\C-xc' '\C-xe' '\C-xt' \
       '\C-xu' '\C-xv' '\C-xw' '\C-xy'; do
-      saved=''
-      kind=''
-      for kind in p s X; do
-        while IFS= read -r definition; do
-          if [[ "$definition" == "\"$key\":"* ]]; then
-            saved="$definition"
-            break
-          fi
-        done < <(bind -m "$map" -"$kind" 2>/dev/null)
-        [[ -n "$saved" ]] && break
-      done
-      _pinyintab_saved_key_maps[$index]="$map"
-      _pinyintab_saved_key_sequences[$index]="$key"
-      _pinyintab_saved_key_types[$index]="$kind"
-      _pinyintab_saved_key_values[$index]="$saved"
+      _pinyintab_save_key "$map" "$key" "$index"
       index=$((index + 1))
     done
     bind -m "$map" -x '"\C-xt":_pinyintab_readline_auto'
@@ -76,6 +106,8 @@ _pinyintab_bash_install_keys() {
   _pinyintab_snapshot_valid=0
 }
 
+# 把改过的按键恢复到原来的设置。
+# Restore the saved Readline bindings.
 _pinyintab_bash_restore_keys() {
   local index map key kind value
   for ((index = 0; index < ${#_pinyintab_saved_key_maps[@]}; index++)); do
@@ -84,12 +116,13 @@ _pinyintab_bash_restore_keys() {
     kind="${_pinyintab_saved_key_types[$index]}"
     value="${_pinyintab_saved_key_values[$index]}"
     bind -m "$map" -r "$key"
-    if [[ -n "$value" ]]; then
-      if [[ "$kind" == X ]]; then
-        bind -m "$map" -x "$value"
-      else
-        bind -m "$map" "$value"
-      fi
+    if [[ -z "$value" ]]; then
+      continue
+    fi
+    if [[ "$kind" == X ]]; then
+      bind -m "$map" -x "$value"
+    else
+      bind -m "$map" "$value"
     fi
   done
   _pinyintab_saved_key_maps=()

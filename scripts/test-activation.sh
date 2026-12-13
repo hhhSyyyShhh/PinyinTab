@@ -22,8 +22,21 @@ case "$shell_name" in
   *) exit 2 ;;
 esac
 entry="$project_dir/shell/pinyintab.$shell_name"
-run() { "${program[@]}" 'source "$1" && eval "$2"' "$shell_name" "$entry" "$1"; }
-mode() { [[ "$(run 'ptab status')" == "PinyinTab completion: $1 ($label)${2:+ [$2]}" ]]; }
+
+# 在独立进程里执行一条测试指令。
+# Run a test command in a separate process.
+run() {
+  "${program[@]}" 'source "$1" && eval "$2"' "$shell_name" "$entry" "$1"
+}
+
+# 核对开关状态和生效时间。
+# Verify the activation state and duration.
+mode() {
+  [[ "$(run 'ptab status')" == "PinyinTab completion: $1 ($label)${2:+ [$2]}" ]]
+}
+
+# 关闭补全并核对关闭结果。
+# Disable completion and verify the result.
 off() {
   run 'ptab off' >/dev/null
   mode OFF
@@ -59,7 +72,12 @@ run 'ptab on >/dev/null; (ptab on --startup >/dev/null; ptab off >/dev/null); [[
 legacy="$HOME/.${shell_name}rc"
 printf '%s\n' '# >>> PinyinTab >>>' "source \"$entry\"" 'ptab on >/dev/null' '# <<< PinyinTab <<<' >"$legacy"
 rm -f -- "$state"
-legacy_status() { "${program[@]}" 'source "$1"; ptab status' "$shell_name" "$legacy"; }
+
+# 加载旧版启动文件并检查状态。
+# Read activation status from a legacy startup file.
+legacy_status() {
+  "${program[@]}" 'source "$1"; ptab status' "$shell_name" "$legacy"
+}
 [[ "$(legacy_status)" == "PinyinTab completion: ON ($label) [startup]" ]]
 off
 [[ "$(legacy_status)" == "PinyinTab completion: OFF ($label)" ]]

@@ -3,6 +3,7 @@ use crate::NameMapper;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// 把输入拆成上级目录和最后一段名字。
 /// Split a typed path into its parent portion and final component.
 pub(super) fn split_typed_path(typed: &str) -> (&str, &str) {
     match typed.rsplit_once('/') {
@@ -12,6 +13,7 @@ pub(super) fn split_typed_path(typed: &str) -> (&str, &str) {
     }
 }
 
+/// 沿着上级目录找到要搜索的文件夹。
 /// Resolve every parent component to a unique real directory.
 pub(super) fn resolve_parent(
     current_directory: &Path,
@@ -41,7 +43,8 @@ pub(super) fn resolve_parent(
                 append_component(&mut completion_prefix, "..");
             }
             _ => {
-                let real_component = resolve_directory_component(&search_directory, component)?;
+                let real_component =
+                    resolve_directory_component(&search_directory, component)?;
                 search_directory.push(&real_component);
                 append_component(&mut completion_prefix, &real_component);
             }
@@ -51,6 +54,7 @@ pub(super) fn resolve_parent(
     Ok((search_directory, completion_prefix))
 }
 
+/// 把下一层目录名和斜杠接到路径后面。
 /// Append one real component using shell-style `/` separators.
 fn append_component(prefix: &mut String, component: &str) {
     if !prefix.is_empty() && !prefix.ends_with('/') {
@@ -60,8 +64,12 @@ fn append_component(prefix: &mut String, component: &str) {
     prefix.push('/');
 }
 
+/// 从目录中找出唯一符合输入的文件夹。
 /// Resolve one Pinyin directory component only when the result is unique.
-fn resolve_directory_component(directory: &Path, typed: &str) -> std::io::Result<String> {
+fn resolve_directory_component(
+    directory: &Path,
+    typed: &str,
+) -> std::io::Result<String> {
     let mapper = NameMapper;
     let mut exact_aliases = Vec::new();
     let mut prefix_aliases = Vec::new();
@@ -86,12 +94,18 @@ fn resolve_directory_component(directory: &Path, typed: &str) -> std::io::Result
 
         let aliases = mapper.aliases(&real_name);
         let pinyin = [aliases.full.as_str(), aliases.initials.as_str()];
-        let transliterated = || pinyin.into_iter().filter(|alias| *alias != real_name);
-        if transliterated().any(|alias| alias.eq_ignore_ascii_case(typed)) {
+        let mut exact = false;
+        let mut prefix = real_name.starts_with(typed);
+        for alias in pinyin {
+            if alias == real_name {
+                continue;
+            }
+            exact |= alias.eq_ignore_ascii_case(typed);
+            prefix |= ascii_prefix(alias, typed);
+        }
+        if exact {
             exact_aliases.push(real_name);
-        } else if real_name.starts_with(typed)
-            || transliterated().any(|alias| ascii_prefix(alias, typed))
-        {
+        } else if prefix {
             prefix_aliases.push(real_name);
         }
     }
@@ -120,6 +134,8 @@ mod tests {
     use crate::test_support::TestDirectory;
     use std::fs;
 
+    /// 检查不同写法的路径能否正确拆开。
+    /// Splits relative absolute and nested paths.
     #[test]
     fn splits_relative_absolute_and_nested_paths() {
         assert_eq!(split_typed_path("ceshi.py"), ("", "ceshi.py"));
@@ -128,6 +144,8 @@ mod tests {
         assert_eq!(split_typed_path("dir/"), ("dir", ""));
     }
 
+    /// 检查拼音能否找出唯一的上级目录。
+    /// Resolves a unique pinyin parent.
     #[test]
     fn resolves_a_unique_pinyin_parent() {
         let root = TestDirectory::new("unique-parent");
@@ -139,6 +157,8 @@ mod tests {
         assert_eq!(prefix, "测试目录/");
     }
 
+    /// 检查多个目录都匹配时会不会选错。
+    /// Rejects an ambiguous pinyin parent.
     #[test]
     fn rejects_an_ambiguous_pinyin_parent() {
         let root = TestDirectory::new("ambiguous-parent");

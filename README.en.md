@@ -70,7 +70,7 @@ The normal installer loads the `ptab` command but leaves completion disabled. Re
 ptab on
 ```
 
-In the new terminal, `ptab version` should report `PinyinTab 0.6.1`. If the
+In the new terminal, `ptab version` should show the installed version. If the
 command is unavailable after a successful install, source
 `~/.local/share/pinyintab/pinyintab.zsh` (Zsh) or `pinyintab.bash` (Bash), then
 run `ptab on`. The [Chinese quick start](README.md#安装) includes separate
@@ -82,7 +82,25 @@ To opt in to automatic activation in every new Shell, install with:
 bash install-online.sh --enable-on-startup
 ```
 
-If GitHub is unavailable from your network, download the matching archive and `.sha256` file from [Releases](https://github.com/hhhSyyyShhh/PinyinTab/releases), verify it, extract it, and run `./install.sh` with the same optional flag.
+If GitHub is unavailable from your network, download the matching archive and `.sha256` file from [Releases](https://github.com/hhhSyyyShhh/PinyinTab/releases), verify it, extract it, and enter the extracted directory.
+
+```bash
+bash install.sh
+```
+
+**Open a new terminal window or reconnect via SSH after installation.**
+The current shell has not read the new startup entry yet. Run these commands
+in the new window and look for `ON`.
+
+```bash
+ptab on
+ptab status
+```
+
+To keep using this window, first run the `source` line printed by the installer.
+For Bash on CentOS with the default install path, use
+`source "$HOME/.local/share/pinyintab/pinyintab.bash"`. Use `pinyintab.zsh` for Zsh.
+With `--no-modify-shell`, load the integration manually in each new session.
 
 An HTTP 403 response with `API rate limit exceeded` means the current network's
 anonymous GitHub API quota is exhausted. Wait for reset or use the documented
@@ -97,6 +115,26 @@ git clone https://github.com/hhhSyyyShhh/PinyinTab.git
 cd PinyinTab
 ./scripts/install-from-source.sh
 ```
+
+Open a new terminal or reconnect via SSH, then run `ptab on` and `ptab status`.
+
+### Custom options (v0.7.0 source build)
+
+Set `PINYINTAB_EXTRA_COMMANDS=(myviewer)` before loading PinyinTab. Open a new
+shell and run `ptab on`. Add these lines to `~/.config/pinyintab/rules.conf`
+(an absolute `XDG_CONFIG_HOME` replaces `~/.config`).
+
+```text
+myviewer --label text
+myviewer --input file
+myviewer --cache dir
+myviewer --output path
+```
+
+Each rule covers one argument after a separate option. The first valid exact
+match wins. `text` leaves input alone, `file` and `dir` limit suggestions,
+and `path` allows both. By default `--username`, `--port`, `--password`,
+`--timeout` and `--count` take text. A standalone `--` ends option matching.
 
 ### Update
 

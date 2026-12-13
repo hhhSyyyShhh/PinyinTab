@@ -15,6 +15,7 @@ pub enum CandidateLanguage {
 }
 
 impl CandidateLanguage {
+    /// 把语言选项换成程序认识的选择。
     /// Parse the stable shell protocol spelling without locale-dependent rules.
     pub fn parse(value: &str) -> Option<Self> {
         match value {
@@ -26,6 +27,8 @@ impl CandidateLanguage {
         }
     }
 
+    /// 按语言设置判断这个名字能不能留下。
+    /// Check whether this name belongs to the selected language.
     pub(super) fn accepts(self, name: &str) -> bool {
         match self {
             Self::Chinese => contains_han(name),
@@ -35,6 +38,7 @@ impl CandidateLanguage {
     }
 }
 
+/// 看看这个名字里有没有汉字。
 /// Identify Han script blocks rather than treating every non-ASCII name as
 /// Chinese. A Chinese parent directory must not classify an English leaf as
 /// Chinese, so callers pass the final component only.
@@ -46,6 +50,7 @@ pub(super) fn contains_han(name: &str) -> bool {
     })
 }
 
+/// 核对整个中文名和拼音名是否对应。
 /// Compare complete names across scripts, not prefixes. In particular,
 /// 测试.py must not switch to cs1.py merely because `cs` is its initials.
 pub(super) fn equivalent_name(source: &str, candidate: &str) -> bool {
@@ -56,13 +61,16 @@ pub(super) fn equivalent_name(source: &str, candidate: &str) -> bool {
         _ => return false,
     };
     let aliases = mapper.aliases(chinese);
-    aliases.full.eq_ignore_ascii_case(latin) || aliases.initials.eq_ignore_ascii_case(latin)
+    aliases.full.eq_ignore_ascii_case(latin)
+        || aliases.initials.eq_ignore_ascii_case(latin)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{contains_han, equivalent_name, CandidateLanguage};
 
+    /// 检查其他文字会不会被当成汉字。
+    /// Distinguishes han from other non ascii names.
     #[test]
     fn distinguishes_han_from_other_non_ascii_names() {
         for name in ["测试.py", "test测试1.py", "\u{20000}.txt"] {
@@ -73,6 +81,8 @@ mod tests {
         }
     }
 
+    /// 检查只接受约定好的语言选项。
+    /// Parses only documented language values.
     #[test]
     fn parses_only_documented_language_values() {
         for value in ["all", "auto", "chinese", "english"] {
@@ -82,6 +92,8 @@ mod tests {
         assert_eq!(CandidateLanguage::parse(""), None);
     }
 
+    /// 检查整名匹配时数字和后缀是否一致。
+    /// Complete equivalence preserves numbers extensions and mixed names.
     #[test]
     fn complete_equivalence_preserves_numbers_extensions_and_mixed_names() {
         for (chinese, latin) in [

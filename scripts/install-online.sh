@@ -49,6 +49,8 @@ trap 'exit 143' HUP TERM
 
 # Bound each request. An HTTP/2 transport failure can happen even after
 # GitHub returned the version metadata. Retry that request once over HTTP/1.1.
+# 下载指定的安装文件。
+# Download the requested installation file.
 download() {
   local status
   local -a limits=(--proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 120)

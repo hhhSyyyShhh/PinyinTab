@@ -9,6 +9,8 @@ trap 'rm -rf "$temporary_dir"' EXIT
 passed=0
 skipped=0
 
+# 核对示例程序的输出。
+# Verify the demo output.
 check_output() {
   local language="$1" output="$2"
   if grep -Fq '9×9=81' "$output"; then
@@ -20,6 +22,8 @@ check_output() {
   fi
 }
 
+# 记录因缺少运行环境而跳过的示例。
+# Report a missing demo runtime.
 skip_runtime() {
   echo "SKIP: $1 (runtime not installed)"
   skipped=$((skipped + 1))
