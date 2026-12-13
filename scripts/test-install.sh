@@ -11,11 +11,15 @@ unset XDG_STATE_HOME
 mkdir -p "$HOME"
 printf '%s\n' 'export PINYINTAB_TEST_SETTING=preserved' >"$HOME/.bashrc"
 
+# 显示检查失败的原因并退出。
+# Report a failure and stop the test.
 fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
 
+# 新开一个 Bash 读取启动配置并查看状态。
+# Load the startup file in a fresh Bash and check status.
 status_in_clean_bash() {
   bash --noprofile --norc -c 'source "$HOME/.bashrc"; ptab status'
 }
@@ -27,11 +31,22 @@ status_in_clean_bash() {
 
 # A normal installation must load the management command without taking over
 # completion in every newly opened shell.
-"$project_dir/install.sh" --shell bash >/dev/null
+message="$("$project_dir/install.sh" --shell bash)"
+grep -Fq '新开一个终端' <<<"$message" || fail "missing restart instructions"
+grep -Fq 'ptab status' <<<"$message" || fail "missing verification step"
+integration="$HOME/.local/share/pinyintab/pinyintab.bash"
+printf -v reload 'source %q' "$integration"
+grep -Fq "$reload" <<<"$message" || fail "incorrect reload command"
+bash --noprofile --norc -c '
+  source "$1"
+  ptab on >/dev/null
+  ptab status
+' bash "$integration" | grep -Fq 'ON (Bash)' || fail "same-session reload failed"
 [[ -x "$HOME/.local/bin/ptab" ]] || fail "binary was not installed"
 [[ -f "$HOME/.local/share/pinyintab/pinyintab.bash" ]] || fail "Bash integration was not installed"
 [[ -f "$HOME/.local/share/pinyintab/keybindings.bash" ]] || fail "Bash keybindings were not installed"
 [[ -f "$HOME/.local/share/pinyintab/activation.sh" ]] || fail "activation helper was not installed"
+[[ -f "$HOME/.local/share/pinyintab/commands.sh" ]] || fail "command list was not installed"
 [[ -x "$HOME/.local/share/pinyintab/uninstall.sh" ]] || fail "installed uninstaller is missing"
 [[ -x "$HOME/.local/share/pinyintab/update.sh" ]] || fail "installed updater is missing"
 grep -Fq '# >>> PinyinTab >>>' "$HOME/.bashrc" || fail "managed startup block is missing"

@@ -15,6 +15,8 @@ touch "$PINYINTAB_MACOS_TEST_FIXTURE/九九测试程序.py"
 touch "$PINYINTAB_MACOS_TEST_FIXTURE/乘法口诀表.class"
 touch "$PINYINTAB_MACOS_TEST_FIXTURE/测试目录/内部脚本.py"
 
+# 检查结果中是否有指定的整行。
+# Check for an exact output line.
 contains_line() {
   local output="$1" expected="$2"
   print -r -- "$output" | grep -Fqx -- "$expected" || {
@@ -76,9 +78,19 @@ source "$project_dir/shell/pinyintab.zsh"
 # Mock compadd to verify that an empty Rust result does not become an empty Zsh
 # candidate, which previously replaced the current word with a stray slash.
 typeset -ga captured_compadd
-compadd() { captured_compadd=("$@"); }
+
+# 记下终端准备插入的候选。
+# Capture arguments passed to compadd.
+compadd() {
+  captured_compadd=("$@")
+}
 typeset -ga captured_message
-_message() { captured_message=("$@"); }
+
+# 记下终端给用户的提示。
+# Capture a Zsh completion message.
+_message() {
+  captured_message=("$@")
+}
 cd "$PINYINTAB_MACOS_TEST_FIXTURE"
 PREFIX=does_not_exist
 words=(cat does_not_exist)

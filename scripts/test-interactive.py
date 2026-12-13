@@ -4,6 +4,7 @@
 No third-party Python modules are required. A probe key reports Readline/ZLE's
 actual edited buffer, so these tests exercise dispatch, quoting and insertion.
 """
+
 import os
 import pty
 import select
@@ -17,16 +18,35 @@ from pathlib import Path
 
 
 class Terminal:
+    # 打开临时终端并加载补全脚本。
+    # Start an isolated terminal and load completion.
     def __init__(self, shell, root, integration, binary, vi_mode=False):
         self.master, slave = pty.openpty()
-        env = dict(os.environ, HOME=str(root), ZDOTDIR=str(root), TERM="xterm",
-                   PINYINTAB_BINARY=str(binary),
-                   LC_ALL=os.environ.get("PINYINTAB_TEST_LOCALE", "en_US.UTF-8"))
-        args = [shell, "-f", "-i"] if shell.endswith("zsh") else [shell, "--noprofile", "--norc", "-i"]
+        env = dict(
+            os.environ,
+            HOME=str(root),
+            XDG_CONFIG_HOME=str(root / ".config"),
+            ZDOTDIR=str(root),
+            TERM="xterm",
+            PINYINTAB_BINARY=str(binary),
+            LC_ALL=os.environ.get("PINYINTAB_TEST_LOCALE", "en_US.UTF-8"),
+        )
+        args = (
+            [shell, "-f", "-i"]
+            if shell.endswith("zsh")
+            else [shell, "--noprofile", "--norc", "-i"]
+        )
         if vi_mode and not shell.endswith("zsh"):
             args[-1:-1] = ["-o", "vi"]
-        self.process = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave,
-                                        cwd=root, env=env, start_new_session=True)
+        self.process = subprocess.Popen(
+            args,
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            cwd=root,
+            env=env,
+            start_new_session=True,
+        )
         os.close(slave)
         self.pending = b""
         if shell.endswith("zsh"):
@@ -36,30 +56,45 @@ class Terminal:
                 setup += "bindkey -v; bindkey -M viins '^X^G' _probe; bindkey -M viins '^Xc' _original_selector; "
         else:
             setup = "PS1='ptab> '; _probe() { printf '\\n__BUFFER_BEGIN__\\n%s\\n__BUFFER_END__\\n' \"$READLINE_LINE\"; READLINE_LINE=''; READLINE_POINT=0; }; bind -x '\"\\C-x\\C-g\":_probe'; "
-            setup += "bind '\"\\C-xc\":\"RESTORED_KEY\"'; "
-        self.send(setup + "source " + shlex.quote(str(integration)) + "; ptab on; printf '\\n__READY_%s__\\n' OK\n")
+            setup += 'bind \'"\\C-xc":"RESTORED_KEY"\'; '
+        self.send(
+            setup
+            + "PINYINTAB_EXTRA_COMMANDS=(myviewer); source "
+            + shlex.quote(str(integration))
+            + "; ptab on; printf '\\n__READY_%s__\\n' OK\n"
+        )
         startup = self.until(b"__READY_OK__")
         assert b"invalid keymap" not in startup, startup.decode(errors="replace")
         assert b"command not found" not in startup, startup.decode(errors="replace")
 
+    # 模拟用户在终端里输入字符。
+    # Write keystrokes to the terminal.
     def send(self, value):
         os.write(self.master, value.encode())
 
+    # 等到终端发出指定标记或超时。
+    # Read until the marker appears or the timeout expires.
     def until(self, marker, timeout=15):
         deadline = time.monotonic() + timeout
         while marker not in self.pending:
             if time.monotonic() > deadline:
-                raise AssertionError(f"terminal timeout for {marker!r}: {self.pending[-3000:]!r}")
+                raise AssertionError(
+                    f"terminal timeout for {marker!r}: {self.pending[-3000:]!r}"
+                )
             if select.select([self.master], [], [], 0.1)[0]:
                 self.pending += os.read(self.master, 65536)
         found, self.pending = self.pending.split(marker, 1)
         return found
 
+    # 读取按键处理后的输入行。
+    # Inspect the editing buffer after a key sequence.
     def probe(self, typed):
         self.send(typed + "\t\x18\x07")
         self.last_output = self.until(b"__BUFFER_BEGIN__\r\n")
         return self.until(b"\r\n__BUFFER_END__").decode().strip()
 
+    # 关闭测试终端并回收子进程。
+    # Close the terminal and reap its child.
     def close(self):
         self.process.terminate()
         try:
@@ -70,9 +105,13 @@ class Terminal:
         os.close(self.master)
 
 
+# 在真实终端逐项检查按键和补全结果。
+# Verify key handling in a real terminal.
 def main():
     project = Path(__file__).resolve().parent.parent
-    binary = Path(os.environ.get("PINYINTAB_BINARY", project / "target/release/ptab")).resolve()
+    binary = Path(
+        os.environ.get("PINYINTAB_BINARY", project / "target/release/ptab")
+    ).resolve()
     shell = shutil.which(sys.argv[1] if len(sys.argv) > 1 else "zsh")
     if not shell:
         raise SystemExit("requested shell is unavailable")
@@ -81,7 +120,9 @@ def main():
         if b"invalid option" in supported.stderr:
             if os.environ.get("PINYINTAB_TEST_INTEGRATION"):
                 raise SystemExit("FAIL: installed archive Tab suite requires Bash 5+")
-            print("SKIP: command-position Tab requires Bash 5+ (macOS ships Bash 3.2); test Zsh here")
+            print(
+                "SKIP: command-position Tab requires Bash 5+ (macOS ships Bash 3.2); test Zsh here"
+            )
             return
     with tempfile.TemporaryDirectory(prefix="pinyintab-interactive-") as name:
         root = Path(name)
@@ -98,11 +139,25 @@ def main():
         (root / "图片").mkdir()
         suffix = "zsh" if shell.endswith("zsh") else "bash"
         vi_mode = "--vi" in sys.argv[2:]
-        integration = Path(os.environ.get(
-            "PINYINTAB_TEST_INTEGRATION", project / "shell" / f"pinyintab.{suffix}"
-        )).resolve()
+        integration = Path(
+            os.environ.get(
+                "PINYINTAB_TEST_INTEGRATION", project / "shell" / f"pinyintab.{suffix}"
+            )
+        ).resolve()
         terminal = Terminal(shell, root, integration, binary, vi_mode)
+        config = root / ".config" / "pinyintab"
+        config.mkdir(parents=True)
+        (config / "rules.conf").write_text(
+            "myviewer --label text\nmyviewer --input file\nmyviewer --cache dir\n"
+        )
         cases = [
+            ("myviewer --username shuoming", "myviewer --username shuoming"),
+            ("myviewer --label shuoming", "myviewer --label shuoming"),
+            ("myviewer --input shuoming", "myviewer --input 说明.txt"),
+            ("myviewer --input ceshimulu", "myviewer --input ceshimulu"),
+            ("myviewer --cache ceshimulu", "myviewer --cache 测试目录/"),
+            ("myviewer --cache shuoming", "myviewer --cache shuoming"),
+            ("myviewer --label hello shuoming", "myviewer --label hello 说明.txt"),
             ("./yunxing", "./运行程序"),
             (f"../{root.name}/yunxing", f"../{root.name}/运行程序"),
             (f"{root}/yunxing", f"{root}/运行程序"),
@@ -127,21 +182,47 @@ def main():
             ("cd t", "cd test/"),
             ("cd tu", "cd 图片/"),
         ]
-        cases += [(f"{cmd} shuoming", f"{cmd} 说明.txt") for cmd in
-                  ["ls", "stat", "file", "wc", "sort", "uniq", "diff", "du", "cp", "mv", "rm", "ln", "readlink", "realpath", "tee"]]
+        cases += [
+            (f"{cmd} shuoming", f"{cmd} 说明.txt")
+            for cmd in [
+                "ls",
+                "stat",
+                "file",
+                "wc",
+                "sort",
+                "uniq",
+                "diff",
+                "du",
+                "cp",
+                "mv",
+                "rm",
+                "ln",
+                "readlink",
+                "realpath",
+                "tee",
+            ]
+        ]
         try:
             for typed, expected in cases:
                 actual = terminal.probe(typed)
-                assert actual == expected, f"{suffix}: {typed!r}: expected {expected!r}, got {actual!r}"
+                assert actual == expected, (
+                    f"{suffix}: {typed!r}: expected {expected!r}, got {actual!r}"
+                )
             mixed = root / "Mixed资料"
             mixed.mkdir()
             (mixed / "C语言.c").write_text("/* source fixture, not executable */\n")
             mixed_source_cases = [
-                "gcc mixedziliao/cyuyan", "gcc mixedzl/CYUYAN.C", "gcc Mixed资料/C语言",
+                "gcc mixedziliao/cyuyan",
+                "gcc mixedzl/CYUYAN.C",
+                "gcc Mixed资料/C语言",
             ]
             for typed in mixed_source_cases:
                 actual = terminal.probe(typed)
-                assert shlex.split(actual) == ["gcc", "Mixed资料/C语言.c"], (suffix, typed, actual)
+                assert shlex.split(actual) == ["gcc", "Mixed资料/C语言.c"], (
+                    suffix,
+                    typed,
+                    actual,
+                )
             executable = mixed / "C语言"
             executable.write_text("#!/bin/sh\nprintf 'PTAB_NO_NEWLINE'\n")
             executable.chmod(0o755)
@@ -192,8 +273,17 @@ def main():
             ]
             for typed, expected in selection_cases:
                 actual = terminal.probe(typed)
-                assert shlex.split(actual) == expected, f"{suffix} selection: {typed!r}: {actual!r}, expected {expected!r}"
-            for filename in ["cs1.py", "cs2.py", "cs3.py", "测试1.py", "测试2.py", "测试3.py"]:
+                assert shlex.split(actual) == expected, (
+                    f"{suffix} selection: {typed!r}: {actual!r}, expected {expected!r}"
+                )
+            for filename in [
+                "cs1.py",
+                "cs2.py",
+                "cs3.py",
+                "测试1.py",
+                "测试2.py",
+                "测试3.py",
+            ]:
                 (root / filename).touch()
             numbered_cases = [
                 ("vim cs1.py\x18c", ["vim", "测试1.py"]),
@@ -209,21 +299,44 @@ def main():
             ]
             for typed, expected in numbered_cases:
                 actual = terminal.probe(typed)
-                assert shlex.split(actual) == expected, f"{suffix} numbered: {typed!r}: {actual!r}, expected {expected!r}"
+                assert shlex.split(actual) == expected, (
+                    f"{suffix} numbered: {typed!r}: {actual!r}, expected {expected!r}"
+                )
             (root / "ceshi.py").touch()
-            assert shlex.split(terminal.probe("vim 测试.py\x18e")) == ["vim", "测试.py"], "ambiguous reverse selection erased the query"
-            assert b"ceshi.py" in terminal.last_output and b"cs.py" in terminal.last_output, "reverse candidate list was not displayed"
+            assert shlex.split(terminal.probe("vim 测试.py\x18e")) == [
+                "vim",
+                "测试.py",
+            ], "ambiguous reverse selection erased the query"
+            assert (
+                b"ceshi.py" in terminal.last_output and b"cs.py" in terminal.last_output
+            ), "reverse candidate list was not displayed"
             (root / "cs1.py").unlink()
-            assert shlex.split(terminal.probe("vim 测试1.py\x18e")) == ["vim", "测试1.py"], "missing counterpart changed the query"
+            assert shlex.split(terminal.probe("vim 测试1.py\x18e")) == [
+                "vim",
+                "测试1.py",
+            ], "missing counterpart changed the query"
             terminal.send("./yunxing\t\n")
             terminal.until(b"PTAB_EXEC_OK\r\n")
             terminal.send("ptab off\n")
             terminal.until(b"PinyinTab completion: OFF")
-            assert terminal.probe("./yunxing") == "./yunxing", "off did not restore command completion"
-            assert terminal.probe("\x18c") == "RESTORED_KEY", "off did not restore the selector key"
-            total = (len(cases) + len(selection_cases) + len(numbered_cases) + 6
-                     + len(mixed_source_cases) + len(mixed_collision_cases) + no_newline_checks)
-            print(f"PASS: {suffix}{' vi-insert' if vi_mode else ''}: {total} real-terminal checks (Tab, language selection, quoting, execution, off)")
+            assert terminal.probe("./yunxing") == "./yunxing", (
+                "off did not restore command completion"
+            )
+            assert terminal.probe("\x18c") == "RESTORED_KEY", (
+                "off did not restore the selector key"
+            )
+            total = (
+                len(cases)
+                + len(selection_cases)
+                + len(numbered_cases)
+                + 6
+                + len(mixed_source_cases)
+                + len(mixed_collision_cases)
+                + no_newline_checks
+            )
+            print(
+                f"PASS: {suffix}{' vi-insert' if vi_mode else ''}: {total} real-terminal checks (Tab, language selection, quoting, execution, off)"
+            )
         finally:
             terminal.close()
 

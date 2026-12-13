@@ -6,21 +6,13 @@ typeset -gA _pinyintab_saved_comps
 typeset -g _pinyintab_saved_default=""
 typeset -g _pinyintab_saved_command=""
 typeset -g _pinyintab_saved_redirect=""
-typeset -ga _pinyintab_commands
-_pinyintab_commands=(
-  cd python python3 python3.10 python3.11 python3.12 python3.13 python3.14
-  cat vim vi nano less head tail
-  cp mv rm touch mkdir rmdir java javac julia node ruby perl bash sh
-  cargo rustc gcc clang swift swiftc
-  ls stat file wc sort uniq diff du find grep egrep fgrep sed awk gawk
-  chmod chown chgrp ln readlink realpath tee cut tr tar gzip gunzip unzip
-  sudo env command exec source pushd zsh
-)
-((${+PINYINTAB_EXTRA_COMMANDS})) &&
-  _pinyintab_commands+=("${PINYINTAB_EXTRA_COMMANDS[@]}")
-source "${${(%):-%x}:A:h}/keybindings.zsh"
+_pinyintab_dir="${${(%):-%x}:A:h}"
+source "$_pinyintab_dir/commands.sh"
+source "$_pinyintab_dir/keybindings.zsh"
 
 # Preserve ordinary executable/PATH completion when no path was typed.
+# 判断该补命令名还是可运行的路径。
+# Choose between command names and executable paths.
 _pinyintab_zsh_command() {
   if [[ "$PREFIX" != */* ]]; then
     if [[ -n "$_pinyintab_saved_command" ]]; then
@@ -34,6 +26,8 @@ _pinyintab_zsh_command() {
   _pinyintab_zsh_complete
 }
 
+# 只在重定向需要文件名时查找路径。
+# Request paths only for file redirections.
 _pinyintab_zsh_redirect() {
   # The redirect hook also receives heredoc delimiters and file descriptors.
   # Only operators whose operand is a path may query the filesystem.
@@ -49,6 +43,8 @@ _pinyintab_zsh_redirect() {
 # Zsh calculates insertion text from real filenames, not from their Pinyin
 # aliases. Knowing this prefix lets us avoid deleting a semantic query such as
 # `t` when its candidates are the unrelated real names `test/` and `图片/`.
+# 找出所有候选名字相同的开头。
+# Find the literal prefix shared by all candidates.
 _pinyintab_common_prefix() {
   local prefix="${1:-}" candidate
   shift || return 0
@@ -62,67 +58,95 @@ _pinyintab_common_prefix() {
   REPLY="$prefix"
 }
 
+# 把输入交给程序并把结果送回终端。
+# Collect and display matching paths in Zsh.
 _pinyintab_zsh_complete() {
-  local current candidate output common_prefix cursor
-  local -a candidates directories files request_words
-  current="$PREFIX"
+  local output
+  local -a candidates
   _pinyintab_did_complete=1
 
-  [[ -x "$_pinyintab_binary" ]] || return 0
-  if [[ -n "${_pinyintab_context_filter-}" ]]; then
-    output="$(
-      "$_pinyintab_binary" complete --language "$_pinyintab_language" \
-        "$PWD" "$current" "$_pinyintab_context_filter" 2>/dev/null
-    )"
-  else
-    request_words=("${words[@]}")
-    cursor=${CURRENT:-${#words[@]}}
-    request_words[$cursor]="$current"
-    output="$(
-      "$_pinyintab_binary" complete-command --language "$_pinyintab_language" \
-        "$PWD" "$((cursor - 1))" "${request_words[@]}" 2>/dev/null
-    )"
+  if [[ ! -x "$_pinyintab_binary" ]]; then
+    return 0
   fi
-  [[ -n "$output" ]] || return 0
-  candidates=("${(@f)output}")
-  # An empty result must never be passed as a candidate to compadd.
-  ((${#candidates[@]} > 0)) || return 0
-  # -U is required because the real Chinese candidate does not literally start
-  # with the pinyin text currently present in PREFIX.
-  #
-  # When several semantic matches have no safe literal extension, passing them
-  # directly to compadd would erase part or all of the user's Pinyin. Display a
-  # read-only candidate list instead; after the user types enough to make the
-  # result unique, the normal compadd path below inserts the real filename.
-  if ((${#candidates[@]} > 1)); then
-    if [[ "$_pinyintab_language" != auto ]]; then
-      # Explicit cross-script switches must not replace a complete Chinese
-      # name with the accidental Latin common prefix of several counterparts.
-      _message -r "${(j:  :)candidates}"
-      return 0
-    fi
-    _pinyintab_common_prefix "${candidates[@]}"
-    common_prefix="$REPLY"
-    if [[ -z "$common_prefix" ||
-      ("$current" == "$common_prefix"* &&
-      "$current" != "$common_prefix") ]]; then
-      _message -r "${(j:  :)candidates}"
-      return 0
-    fi
+  output="$(_pinyintab_zsh_request "$PREFIX")" || return 0
+  if [[ -z "$output" ]]; then
+    return 0
   fi
 
-  for candidate in "${candidates[@]}"; do
+  # 每一行都是一个完整的文件名。
+  candidates=("${(@f)output}")
+  if _pinyintab_list_only "$PREFIX" "${candidates[@]}"; then
+    _message -r "${(j:  :)candidates}"
+    return 0
+  fi
+  _pinyintab_insert "${candidates[@]}"
+}
+
+# 按当前输入类型向程序请求候选。
+# Request candidates for the current Zsh context.
+_pinyintab_zsh_request() {
+  local current="$1"
+  local cursor
+  local -a request_words
+
+  if [[ -n "${_pinyintab_context_filter-}" ]]; then
+    "$_pinyintab_binary" complete --language "$_pinyintab_language" \
+      "$PWD" "$current" "$_pinyintab_context_filter" 2>/dev/null
+    return
+  fi
+
+  request_words=("${words[@]}")
+  cursor=${CURRENT:-${#words[@]}}
+  request_words[$cursor]="$current"
+  # Zsh 从 1 开始计数。Rust 从 0 开始。
+  "$_pinyintab_binary" complete-command --language "$_pinyintab_language" \
+    "$PWD" "$((cursor - 1))" "${request_words[@]}" 2>/dev/null
+}
+
+# 判断这次是否只该列出候选。
+# Decide whether to list candidates without inserting text.
+_pinyintab_list_only() {
+  local current="$1"
+  local REPLY
+  shift
+  if (( $# < 2 )); then
+    return 1
+  fi
+  if [[ "$_pinyintab_language" != auto ]]; then
+    return 0
+  fi
+
+  _pinyintab_common_prefix "$@"
+  if [[ -z "$REPLY" ]]; then
+    return 0
+  fi
+  [[ "$current" == "$REPLY"* && "$current" != "$REPLY" ]]
+}
+
+# 将候选交给终端写回输入行。
+# Pass candidates to Zsh for insertion.
+_pinyintab_insert() {
+  local candidate
+  local -a files directories
+  for candidate in "$@"; do
     if [[ "$candidate" == */ ]]; then
       directories+=("$candidate")
     else
       files+=("$candidate")
     fi
   done
-  ((${#files[@]} > 0)) && compadd -U -f -- "${files[@]}"
-  ((${#directories[@]} > 0)) && compadd -U -f -S '' -- "${directories[@]}"
+
+  if (( ${#files[@]} > 0 )); then
+    compadd -U -f -- "${files[@]}"
+  fi
+  if (( ${#directories[@]} > 0 )); then
+    compadd -U -f -S '' -- "${directories[@]}"
+  fi
   return 0
 }
 
+# 保存原有补全方式并启用拼音补全。
+# Save the original settings and enable completion.
 _pinyintab_enable() {
   local command
   if ((! $+functions[compdef])); then
@@ -146,6 +170,8 @@ _pinyintab_enable() {
   _pinyintab_active=1
 }
 
+# 恢复原来的补全方式和快捷键。
+# Restore the previous completion settings.
 _pinyintab_disable() {
   local command previous
   for command in "${_pinyintab_commands[@]}"; do
@@ -166,8 +192,10 @@ _pinyintab_disable() {
   _pinyintab_active=0
 }
 
-source "${${(%):-%x}:A:h}/activation.sh"
+source "$_pinyintab_dir/activation.sh"
 
+# 按用户的指令开关补全或运行程序。
+# Handle shell state locally and forward other commands.
 ptab() {
   local caller
   # Shell state commands accept no operands; reject typos before changing state.

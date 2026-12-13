@@ -30,6 +30,7 @@ pub enum EntryFilter {
     Executables,
 }
 
+/// 查找所有语言中符合要求的名字。
 /// Generate real filesystem candidates for one shell word.
 ///
 /// The function scans only the directory currently being completed. Parent
@@ -43,6 +44,7 @@ pub fn complete(
     complete_with_language(current_directory, typed, filter, CandidateLanguage::All)
 }
 
+/// 按语言和文件类型找出匹配的真实名字。
 /// Apply language selection after command/type filtering, while never letting
 /// a Pinyin alias override a complete real name in the selected language.
 pub fn complete_with_language(
@@ -55,109 +57,126 @@ pub fn complete_with_language(
     if matches!(filter, EntryFilter::JavaClasses) && !typed_parent.is_empty() {
         return Ok(Vec::new());
     }
-    let (search_directory, completion_prefix) = resolve_parent(current_directory, typed_parent)?;
-    // A complete existing word explicitly switched to the other script uses
-    // whole-name alias equivalence. Ordinary Tab retains exact-name priority.
-    // No history snapshot is needed for typed/pasted/history-recalled names.
-    let source_name = if matches!(filter, EntryFilter::JavaClasses) {
-        format!("{typed_name}.class")
-    } else {
-        typed_name.to_owned()
-    };
-    let reverse_exact = !typed_name.is_empty()
-        && search_directory.join(source_name).exists()
-        && matches!(
-            (language, selection::contains_han(typed_name)),
-            (CandidateLanguage::English, true) | (CandidateLanguage::Chinese, false)
-        );
-    let mapper = NameMapper;
+    let (search_directory, completion_prefix) =
+        resolve_parent(current_directory, typed_parent)?;
+    let reverse = reverse_lookup(&search_directory, typed_name, filter, language);
     let mut matches = Vec::new();
 
     for entry in fs::read_dir(search_directory)? {
-        let entry = entry?;
-        let is_directory = entry.path().is_dir();
-        if matches!(filter, EntryFilter::Executables) && !is_directory {
-            let metadata = match fs::metadata(entry.path()) {
-                Ok(metadata) => metadata,
-                Err(_) => continue,
-            };
-            if !metadata.is_file() || metadata.permissions().mode() & 0o111 == 0 {
-                continue;
-            }
-        }
-        if matches!(filter, EntryFilter::Directories) && !is_directory {
+        let Some(candidate) = read_entry(entry?, filter) else {
             continue;
-        }
-        if matches!(filter, EntryFilter::Files | EntryFilter::JavaClasses) && is_directory {
-            continue;
-        }
-        let real_name = match entry.file_name().into_string() {
-            Ok(name) => name,
-            Err(_) => continue,
         };
-        // The shell protocol is line-based. Never turn one control-bearing
-        // filename into several candidates or terminal control instructions.
-        if real_name.chars().any(char::is_control) {
+        let name = &candidate.name;
+        if !language.accepts(name) || (typed_name.is_empty() && name.starts_with('.')) {
             continue;
         }
-        let completion_name = if matches!(filter, EntryFilter::JavaClasses) {
-            let Some(class_name) = real_name.strip_suffix(".class") else {
-                continue;
-            };
-            // Java compilers generate `Outer$Inner.class`; these are not
-            // independent main-class names and should not pollute completion.
-            if class_name.contains('$') {
-                continue;
-            }
-            class_name
-        } else {
-            &real_name
-        };
-        if !language.accepts(completion_name) {
-            continue;
-        }
-        let aliases = mapper.aliases(completion_name);
-        if typed_name.is_empty() && completion_name.starts_with('.') {
-            continue;
-        }
-        if reverse_exact {
-            if !selection::equivalent_name(typed_name, completion_name) {
-                continue;
-            }
-        } else if !candidate_matches(completion_name, typed_name)
-            && !pinyin_candidate_matches(&aliases.full, completion_name, typed_name)
-            && !pinyin_candidate_matches(&aliases.initials, completion_name, typed_name)
-            && !mixed_candidate_matches(&mapper, completion_name, typed_name)
-        {
+        if !matches_query(name, typed_name, reverse) {
             continue;
         }
 
-        let mut completion = format!("{completion_prefix}{completion_name}");
-        if is_directory {
-            completion.push('/');
+        let mut result = format!("{completion_prefix}{name}");
+        if candidate.is_directory {
+            result.push('/');
         }
-        // Exact real names are not abbreviations. In Chinese-only mode an
-        // English collision was excluded above, so an explicit request can
-        // still select 测试.py even when the real cs.py exists.
-        if completion_name == typed_name {
-            return Ok(vec![completion]);
+        if name == typed_name {
+            return Ok(vec![result]);
         }
-        matches.push((completion, selection::contains_han(completion_name)));
+        matches.push((result, selection::contains_han(name)));
     }
 
-    // An empty word starts a new argument (or a new directory component): show
-    // all names instead of hiding Chinese entries merely because English ones
-    // are also present. Explicit Chinese/English requests remain filtered.
-    if language == CandidateLanguage::Auto
-        && !typed_name.is_empty()
-        && matches.iter().any(|(_, chinese)| !chinese)
+    Ok(select_paths(matches, language, typed_name))
+}
+
+struct Candidate {
+    name: String,
+    is_directory: bool,
+}
+
+/// 检查文件类型并读出可用的名字。
+/// Read one usable entry under the requested filter.
+fn read_entry(entry: fs::DirEntry, filter: EntryFilter) -> Option<Candidate> {
+    let path = entry.path();
+    let is_directory = path.is_dir();
+    match filter {
+        EntryFilter::Directories if !is_directory => return None,
+        EntryFilter::Files | EntryFilter::JavaClasses if is_directory => return None,
+        EntryFilter::Executables if !is_directory => {
+            let meta = fs::metadata(path).ok()?;
+            if !meta.is_file() || meta.permissions().mode() & 0o111 == 0 {
+                return None;
+            }
+        }
+        _ => {}
+    }
+    let mut name = entry.file_name().into_string().ok()?;
+    if name.chars().any(char::is_control) {
+        return None;
+    }
+    if filter == EntryFilter::JavaClasses {
+        if name.contains('$') {
+            return None;
+        }
+        name = name.strip_suffix(".class")?.to_owned();
+    }
+    Some(Candidate { name, is_directory })
+}
+
+/// 判断是否要用完整原名反查另一种写法。
+/// Check whether to look up a complete name in the other language.
+fn reverse_lookup(
+    directory: &Path,
+    typed: &str,
+    filter: EntryFilter,
+    language: CandidateLanguage,
+) -> bool {
+    if typed.is_empty()
+        || matches!(language, CandidateLanguage::All | CandidateLanguage::Auto)
     {
+        return false;
+    }
+    if language.accepts(typed) {
+        return false;
+    }
+    if filter == EntryFilter::JavaClasses {
+        return directory.join(format!("{typed}.class")).exists();
+    }
+    directory.join(typed).exists()
+}
+
+/// 依次用原名和拼音核对输入。
+/// Try the real name and its search aliases.
+fn matches_query(name: &str, typed: &str, reverse: bool) -> bool {
+    if reverse {
+        return selection::equivalent_name(typed, name);
+    }
+    if candidate_matches(name, typed) {
+        return true;
+    }
+    let aliases = NameMapper.aliases(name);
+    if pinyin_candidate_matches(&aliases.full, name, typed) {
+        return true;
+    }
+    if pinyin_candidate_matches(&aliases.initials, name, typed) {
+        return true;
+    }
+    mixed_candidate_matches(&NameMapper, name, typed)
+}
+
+/// 按语言筛选结果，再排序去重。
+/// Apply language priority, sort paths and remove duplicates.
+fn select_paths(
+    mut matches: Vec<(String, bool)>,
+    language: CandidateLanguage,
+    typed: &str,
+) -> Vec<String> {
+    let has_non_han = matches.iter().any(|(_, chinese)| !chinese);
+    if language == CandidateLanguage::Auto && !typed.is_empty() && has_non_han {
         matches.retain(|(_, chinese)| !chinese);
     }
     let mut paths: Vec<String> = matches.into_iter().map(|(path, _)| path).collect();
     paths.sort();
     paths.dedup();
-    Ok(paths)
+    paths
 }
 
 #[cfg(test)]
@@ -167,6 +186,8 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{symlink, PermissionsExt};
 
+    /// 检查运行权限和路径开头是否正确。
+    /// Executable paths preserve prefix and filter permissions.
     #[test]
     fn executable_paths_preserve_prefix_and_filter_permissions() {
         let root = TestDirectory::new("executables");
@@ -178,7 +199,8 @@ mod tests {
         .unwrap();
         fs::write(root.path().join("运行说明.txt"), "text").unwrap();
         fs::create_dir(root.path().join("运行目录")).unwrap();
-        let found = complete(root.path(), "./yunxing", EntryFilter::Executables).unwrap();
+        let found =
+            complete(root.path(), "./yunxing", EntryFilter::Executables).unwrap();
         assert!(found.contains(&"./运行程序".to_owned()));
         assert!(found.contains(&"./运行目录/".to_owned()));
         assert!(!found.contains(&"./运行说明.txt".to_owned()));
@@ -189,11 +211,17 @@ mod tests {
         );
     }
 
+    /// 检查链接指向的程序能否运行。
+    /// Executable symlinks follow target and skip broken links.
     #[test]
     fn executable_symlinks_follow_target_and_skip_broken_links() {
         let root = TestDirectory::new("exec-links");
         fs::write(root.path().join("程序"), "#!/bin/sh\n").unwrap();
-        fs::set_permissions(root.path().join("程序"), fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(
+            root.path().join("程序"),
+            fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
         symlink("程序", root.path().join("链接程序")).unwrap();
         symlink("missing", root.path().join("链接失效")).unwrap();
         assert_eq!(
@@ -202,6 +230,8 @@ mod tests {
         );
     }
 
+    /// 检查换行等特殊字符会不会混入结果。
+    /// Line protocol rejects control bearing names.
     #[test]
     fn line_protocol_rejects_control_bearing_names() {
         let root = TestDirectory::new("control-names");
@@ -214,17 +244,22 @@ mod tests {
         );
     }
 
+    /// 检查英文原名和中文拼音能否查到。
+    /// Returns literal english and chinese pinyin matches.
     #[test]
     fn returns_literal_english_and_chinese_pinyin_matches() {
         let root = TestDirectory::new("cross-script");
         fs::create_dir(root.path().join("test")).expect("English directory");
         fs::create_dir(root.path().join("图片")).expect("Chinese directory");
 
-        let matches = complete(root.path(), "t", EntryFilter::Directories).expect("completion");
+        let matches =
+            complete(root.path(), "t", EntryFilter::Directories).expect("completion");
         assert!(matches.contains(&"test/".to_owned()));
         assert!(matches.contains(&"图片/".to_owned()));
     }
 
+    /// 检查拼音大小写混用时能否找到原名。
+    /// Mixed case pinyin matrix preserves real paths.
     #[test]
     fn mixed_case_pinyin_matrix_preserves_real_paths() {
         let mut checks = 0;
@@ -257,12 +292,26 @@ mod tests {
                             ] {
                                 for (filter, language, accepts_file) in [
                                     (EntryFilter::Any, CandidateLanguage::Auto, true),
-                                    (EntryFilter::Files, CandidateLanguage::Chinese, true),
-                                    (EntryFilter::Any, CandidateLanguage::English, false),
-                                    (EntryFilter::Executables, CandidateLanguage::All, false),
+                                    (
+                                        EntryFilter::Files,
+                                        CandidateLanguage::Chinese,
+                                        true,
+                                    ),
+                                    (
+                                        EntryFilter::Any,
+                                        CandidateLanguage::English,
+                                        false,
+                                    ),
+                                    (
+                                        EntryFilter::Executables,
+                                        CandidateLanguage::All,
+                                        false,
+                                    ),
                                 ] {
-                                    let typed = format!("{typed_prefix}{query}{suffix}");
-                                    let expected = if extension_matches && accepts_file {
+                                    let typed =
+                                        format!("{typed_prefix}{query}{suffix}");
+                                    let expected = if extension_matches && accepts_file
+                                    {
                                         vec![format!("{real_prefix}{real_file}")]
                                     } else {
                                         Vec::new()
@@ -290,6 +339,8 @@ mod tests {
         println!("{checks} mixed-case candidate scenarios passed");
     }
 
+    /// 检查运行程序时会不会选中源代码。
+    /// Mixed case executable matches without selecting source.
     #[test]
     fn mixed_case_executable_matches_without_selecting_source() {
         let root = TestDirectory::new("mixed-case-c-executable");
@@ -311,6 +362,8 @@ mod tests {
         );
     }
 
+    /// 检查完整文件名会不会引出更长的名字。
+    /// Exact real file is not expanded as a stem prefix.
     #[test]
     fn exact_real_file_is_not_expanded_as_a_stem_prefix() {
         let root = TestDirectory::new("exact-real");
@@ -335,6 +388,8 @@ mod tests {
         );
     }
 
+    /// 检查英文优先和空输入时的显示结果。
+    /// Auto prefers english but empty arguments show both.
     #[test]
     fn auto_prefers_english_but_empty_arguments_show_both() {
         let root = TestDirectory::new("language-auto");
@@ -342,7 +397,8 @@ mod tests {
             fs::write(root.path().join(name), []).unwrap();
         }
         let query = |typed, language| {
-            complete_with_language(root.path(), typed, EntryFilter::Any, language).unwrap()
+            complete_with_language(root.path(), typed, EntryFilter::Any, language)
+                .unwrap()
         };
         assert_eq!(query("cs", CandidateLanguage::Auto), vec!["cs.py"]);
         assert_eq!(
@@ -357,6 +413,8 @@ mod tests {
         );
     }
 
+    /// 检查没有上次记录时能否切换语言。
+    /// Complete real names can switch without a completion snapshot.
     #[test]
     fn complete_real_names_can_switch_without_a_completion_snapshot() {
         let root = TestDirectory::new("reverse-real");
@@ -372,7 +430,8 @@ mod tests {
             fs::write(root.path().join(name), []).unwrap();
         }
         let query = |typed, language| {
-            complete_with_language(root.path(), typed, EntryFilter::Any, language).unwrap()
+            complete_with_language(root.path(), typed, EntryFilter::Any, language)
+                .unwrap()
         };
         assert_eq!(
             query("测试.py", CandidateLanguage::English),
@@ -395,6 +454,8 @@ mod tests {
         assert!(query("测试1.py", CandidateLanguage::English).is_empty());
     }
 
+    /// 检查切换语言时目录和类型是否保留。
+    /// Reverse selection keeps parent and command type filters.
     #[test]
     fn reverse_selection_keeps_parent_and_command_type_filters() {
         let root = TestDirectory::new("reverse-context");
@@ -417,6 +478,8 @@ mod tests {
         assert_eq!(query(EntryFilter::Executables), vec!["项目 目录/ceshi.py/"]);
     }
 
+    /// 检查切换语言时能否找到已有的类。
+    /// Complete java names switch using existing class files.
     #[test]
     fn complete_java_names_switch_using_existing_class_files() {
         let root = TestDirectory::new("reverse-java");
@@ -445,6 +508,8 @@ mod tests {
         );
     }
 
+    /// 检查带编号和多层目录的同名文件。
+    /// Numbered collisions and nested leaves are filtered independently.
     #[test]
     fn numbered_collisions_and_nested_leaves_are_filtered_independently() {
         let root = TestDirectory::new("language-numbered");
@@ -461,7 +526,8 @@ mod tests {
             fs::write(parent.join(name), []).unwrap();
         }
         let query = |typed, language| {
-            complete_with_language(root.path(), typed, EntryFilter::Any, language).unwrap()
+            complete_with_language(root.path(), typed, EntryFilter::Any, language)
+                .unwrap()
         };
         assert_eq!(
             query("csml/cs1.py", CandidateLanguage::Auto),
@@ -485,6 +551,8 @@ mod tests {
         );
     }
 
+    /// 检查名字不存在时能否继续查目录。
+    /// Missing real file remains a query and directories still navigate.
     #[test]
     fn missing_real_file_remains_a_query_and_directories_still_navigate() {
         let root = TestDirectory::new("missing-exact");
@@ -508,6 +576,8 @@ mod tests {
             .is_empty());
     }
 
+    /// 检查多层拼音路径能否逐层找到。
+    /// Resolves nested pinyin paths.
     #[test]
     fn resolves_nested_pinyin_paths() {
         let root = TestDirectory::new("nested-path");
@@ -520,31 +590,37 @@ mod tests {
         assert_eq!(matches, vec!["测试目录/内部脚本.py"]);
     }
 
+    /// 检查命令能否分清文件和文件夹。
+    /// Filters files and directories by command context.
     #[test]
     fn filters_files_and_directories_by_command_context() {
         let root = TestDirectory::new("entry-filter");
         fs::create_dir(root.path().join("你好")).expect("directory");
         fs::write(root.path().join("你好.txt"), "hello").expect("file");
 
-        let directories =
-            complete(root.path(), "nihao", EntryFilter::Directories).expect("directories");
+        let directories = complete(root.path(), "nihao", EntryFilter::Directories)
+            .expect("directories");
         assert_eq!(directories, vec!["你好/"]);
 
         let files = complete(root.path(), "nihao", EntryFilter::Files).expect("files");
         assert_eq!(files, vec!["你好.txt"]);
     }
 
+    /// 检查只列出顶层类名并去掉后缀。
+    /// Returns only top level java classes without extensions.
     #[test]
     fn returns_only_top_level_java_classes_without_extensions() {
         let root = TestDirectory::new("java-classes");
         fs::write(root.path().join("乘法表.class"), []).expect("main class");
         fs::write(root.path().join("乘法表$内部.class"), []).expect("inner class");
 
-        let matches =
-            complete(root.path(), "chengfabiao", EntryFilter::JavaClasses).expect("classes");
+        let matches = complete(root.path(), "chengfabiao", EntryFilter::JavaClasses)
+            .expect("classes");
         assert_eq!(matches, vec!["乘法表"]);
     }
 
+    /// 检查没输入名字时是否隐藏点开头的文件。
+    /// Hides dotfiles for an empty query.
     #[test]
     fn hides_dotfiles_for_an_empty_query() {
         let root = TestDirectory::new("dotfiles");

@@ -13,6 +13,8 @@ modify_shell=1
 requested_shell=""
 enable_on_startup=0
 
+# 显示安装方法和可用选项。
+# Print installer usage and available options.
 usage() {
   cat <<'EOF'
 Usage: ./install.sh [--no-modify-shell] [--shell bash|zsh] [--enable-on-startup]
@@ -93,10 +95,14 @@ if ! binary_version="$("$binary" version 2>&1)"; then
   exit 1
 fi
 
-for integration in "$project_dir/shell/pinyintab.bash" "$project_dir/shell/pinyintab.zsh" "$project_dir/shell/activation.sh" \
-  "$project_dir/shell/keybindings.bash" "$project_dir/shell/keybindings.zsh"; do
-  if [[ ! -f "$integration" ]]; then
-    echo "error: missing shell integration: $integration" >&2
+integrations=(
+  commands.sh activation.sh
+  pinyintab.bash pinyintab.zsh
+  keybindings.bash keybindings.zsh
+)
+for name in "${integrations[@]}"; do
+  if [[ ! -f "$project_dir/shell/$name" ]]; then
+    echo "error: missing shell integration: $name" >&2
     exit 1
   fi
 done
@@ -108,11 +114,9 @@ updater="$project_dir/scripts/install-online.sh"
 
 install -d "$BIN_DIR" "$SHARE_DIR"
 install -m 755 "$binary" "$BIN_DIR/ptab"
-install -m 644 "$project_dir/shell/pinyintab.bash" "$SHARE_DIR/pinyintab.bash"
-install -m 644 "$project_dir/shell/pinyintab.zsh" "$SHARE_DIR/pinyintab.zsh"
-install -m 644 "$project_dir/shell/activation.sh" "$SHARE_DIR/activation.sh"
-install -m 644 "$project_dir/shell/keybindings.bash" "$SHARE_DIR/keybindings.bash"
-install -m 644 "$project_dir/shell/keybindings.zsh" "$SHARE_DIR/keybindings.zsh"
+for name in "${integrations[@]}"; do
+  install -m 644 "$project_dir/shell/$name" "$SHARE_DIR/$name"
+done
 install -m 755 "$project_dir/uninstall.sh" "$SHARE_DIR/uninstall.sh"
 install -m 755 "$updater" "$SHARE_DIR/update.sh"
 
@@ -128,6 +132,7 @@ if [[ "$modify_shell" == 1 ]]; then
   touch "$rc_file"
   # Preserve a previous explicit opt-in, including v0.6.1's managed block.
   (
+    # shellcheck source=shell/activation.sh
     source "$SHARE_DIR/activation.sh"
     if [[ "$enable_on_startup" == 1 ]] ||
       { [[ ! -e "$_pinyintab_state_dir/activation" ]] && _pinyintab_legacy_line "$rc_file" 0; }; then
@@ -169,15 +174,17 @@ if [[ "$modify_shell" == 1 ]]; then
     echo "  completion: off unless you saved an activation mode"
   fi
   echo
-  echo "Restart the terminal, then enable completion when needed with:"
+  echo "新开一个终端窗口，或重新登录 SSH，再执行下面两条命令。"
+  echo "Open a new terminal or reconnect via SSH, then run:"
   echo "  ptab on"
+  echo "  ptab status"
   echo
-  echo "To activate it in the current shell now:"
-  echo "  source \"$integration_file\""
-  echo "  ptab on"
+  echo "要在当前终端立即使用，请在 $shell_name 中执行以下命令。"
+  echo "To use this terminal now, run these commands in $shell_name:"
 else
-  echo
-  echo "Shell configuration was not changed. Activate manually with:"
-  echo "  source \"$integration_file\""
-  echo "  ptab on"
+  echo "未修改启动文件。每个新终端需手动加载以下脚本。"
+  echo "Startup files unchanged. Run these commands in each $shell_name session:"
 fi
+printf '  source %q\n' "$integration_file"
+echo "  ptab on"
+echo "  ptab status"

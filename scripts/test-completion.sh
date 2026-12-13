@@ -3,7 +3,8 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 binary="${PINYINTAB_BINARY:-$project_dir/target/release/ptab}"
-readonly PINYINTAB_BASH_TEST_FIXTURE="$(mktemp -d)"
+PINYINTAB_BASH_TEST_FIXTURE="$(mktemp -d)"
+readonly PINYINTAB_BASH_TEST_FIXTURE
 trap 'rm -rf -- "$PINYINTAB_BASH_TEST_FIXTURE"' EXIT
 
 mkdir -p "$PINYINTAB_BASH_TEST_FIXTURE/测试目录/内部文件夹" "$PINYINTAB_BASH_TEST_FIXTURE/你好"
@@ -21,11 +22,15 @@ touch "$PINYINTAB_BASH_TEST_FIXTURE/录屏 2026-07-17.mov"
 touch "$PINYINTAB_BASH_TEST_FIXTURE/README.md"
 touch "$PINYINTAB_BASH_TEST_FIXTURE/.隐藏文件"
 
+# 显示检查失败的原因并退出。
+# Report a failure and stop the test.
 fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
 
+# 检查结果中是否有指定的整行。
+# Check for an exact output line.
 contains_line() {
   local output="$1" expected="$2"
   grep -Fqx -- "$expected" <<<"$output" || fail "missing completion: $expected"

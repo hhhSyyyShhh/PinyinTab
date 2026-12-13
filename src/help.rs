@@ -12,6 +12,7 @@ enum Language {
     Chinese,
 }
 
+/// 看用户要哪种语言和哪一版帮助。
 /// Validate the small help grammar without consulting or changing shell state.
 fn selection(args: &[OsString]) -> Result<(bool, Language), &'static str> {
     let mut words = args.iter();
@@ -32,6 +33,7 @@ fn selection(args: &[OsString]) -> Result<(bool, Language), &'static str> {
     Ok((advanced, language))
 }
 
+/// 把版本号和选定的帮助正文拼起来。
 /// Render the same versioned help page regardless of how `ptab` is invoked.
 pub(crate) fn render(args: &[OsString]) -> Result<String, &'static str> {
     let (advanced, language) = selection(args)?;
@@ -48,10 +50,14 @@ pub(crate) fn render(args: &[OsString]) -> Result<String, &'static str> {
 mod tests {
     use super::*;
 
+    /// 把测试用的文字整理成命令参数。
+    /// Build arguments for a help request.
     fn args(words: &[&str]) -> Vec<OsString> {
         words.iter().map(OsString::from).collect()
     }
 
+    /// 检查普通帮助能否切换中英文。
+    /// Selects general help languages.
     #[test]
     fn selects_general_help_languages() {
         assert_eq!(selection(&[]), Ok((false, Language::English)));
@@ -59,6 +65,8 @@ mod tests {
         assert_eq!(selection(&args(&["zh"])), Ok((false, Language::Chinese)));
     }
 
+    /// 检查进阶帮助能否切换中英文。
+    /// Selects advanced help languages.
     #[test]
     fn selects_advanced_help_languages() {
         assert_eq!(
@@ -71,6 +79,8 @@ mod tests {
         );
     }
 
+    /// 检查写错或多写参数时能否报错。
+    /// Rejects unknown or surplus help arguments.
     #[test]
     fn rejects_unknown_or_surplus_help_arguments() {
         for words in [
@@ -83,16 +93,20 @@ mod tests {
         }
     }
 
+    /// 检查帮助页是否显示版本并区分进阶用法。
+    /// Renders versioned help with separate protocol reference.
     #[test]
     fn renders_versioned_help_with_separate_protocol_reference() {
         for language in ["en", "zh"] {
             let general = render(&args(&[language])).unwrap();
-            assert!(general.starts_with(&format!("PinyinTab {}", env!("CARGO_PKG_VERSION"))));
+            assert!(general
+                .starts_with(&format!("PinyinTab {}", env!("CARGO_PKG_VERSION"))));
             assert!(general.contains("ptab on"));
             assert!(general.contains("<Tab>"));
             assert!(!general.contains("complete-command <"));
             let advanced = render(&args(&["advanced", language])).unwrap();
-            assert!(advanced.contains("ptab complete-command <directory> <word-index> <words...>"));
+            assert!(advanced
+                .contains("ptab complete-command <directory> <word-index> <words...>"));
             assert!(advanced.contains("--executables"));
         }
     }

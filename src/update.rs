@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::process::Command;
 
+/// 找到更新脚本并检查更新是否成功。
 /// Source checkouts are deliberately not silently replaced with a binary
 /// release. Only the normal `<prefix>/bin/ptab` layout has an updater.
 pub(crate) fn run() -> Result<bool, String> {
@@ -14,7 +15,9 @@ pub(crate) fn run() -> Result<bool, String> {
         .ok_or("ptab update requires an installed release; run the installer first")?;
     let helper = root.join("share/pinyintab/update.sh");
     if !helper.is_file() {
-        return Err("updater is missing; install the latest release once to repair it".into());
+        return Err(
+            "updater is missing; install the latest release once to repair it".into(),
+        );
     }
     let status = Command::new("bash")
         .arg(helper)
@@ -25,6 +28,8 @@ pub(crate) fn run() -> Result<bool, String> {
     Ok(status.success())
 }
 
+/// 根据程序所在的位置找出安装目录。
+/// Installation root.
 fn installation_root(executable: &Path) -> Option<&Path> {
     let directory = executable.parent()?;
     if directory.file_name()? != "bin" || executable.file_name()? != "ptab" {
@@ -38,6 +43,8 @@ mod tests {
     use super::installation_root;
     use std::path::Path;
 
+    /// 检查只认可符合安装规则的目录。
+    /// Accepts only an installed non root prefix.
     #[test]
     fn accepts_only_an_installed_non_root_prefix() {
         assert_eq!(
