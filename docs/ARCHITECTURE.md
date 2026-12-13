@@ -9,7 +9,7 @@ PinyinTab 通过 Bash/Zsh 的补全接口响应 Tab 与候选选择快捷键，�
     ↓
 Shell 解析当前命令和光标位置
     ↓
-Shell 集成判断参数类型
+Shell 转交词项与光标位置，Rust 判断参数类型
     ↓
 Rust 核心逐层解析路径并匹配拼音
     ↓
@@ -33,6 +33,7 @@ Shell 插入真实路径
 | 候选生成 | `src/completion/` | 拆分路径、逐层解析目录、匹配、过滤类型并返回真实候选 |
 | 诊断信息 | `src/diagnostics.rs` | 生成版本与平台诊断文本 |
 | 帮助参考 | `src/help.rs`、`src/help/` | 统一三种入口的版本化帮助、中文文本与高级接口说明 |
+| 公共入口 | `shell/common.sh` | 加载命令清单和启用策略，初始化公共变量，统一处理 `ptab` 子命令 |
 | Bash 集成 | `shell/pinyintab.bash` | 通过 `complete-command` 传递上下文，维护并恢复参数补全和 `complete -I` 首命令补全 |
 | Zsh 集成 | `shell/pinyintab.zsh` | 调用 Rust 核心并通过 `compadd` 写入文件与目录候选 |
 | 管理入口 | Shell 函数 `ptab` | 提供 `on`、`off`、`status`、`doctor` 和 `version` |
@@ -147,7 +148,9 @@ Linux Release 在 Ubuntu 22.04、Ubuntu 24.04 与 CentOS Stream 9 上执行同�
 
 ## Request flow in 0.7.0
 
-Both integrations source `shell/commands.sh` before binding completion.
+Both shell adapters locate their own directory and load `shell/common.sh`.
+This shared entry initializes state, loads `commands.sh` and `activation.sh`,
+and defines `ptab` once. Each adapter registers its own keys and prompt hooks.
 `PINYINTAB_EXTRA_COMMANDS` extends that array. The shell passes the directory,
 word index and words to `complete-command`. `src/cli.rs` validates the index.
 `src/context.rs` identifies special positions and expression modes before

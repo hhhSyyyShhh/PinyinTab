@@ -46,6 +46,7 @@ bash --noprofile --norc -c '
 [[ -f "$HOME/.local/share/pinyintab/pinyintab.bash" ]] || fail "Bash integration was not installed"
 [[ -f "$HOME/.local/share/pinyintab/keybindings.bash" ]] || fail "Bash keybindings were not installed"
 [[ -f "$HOME/.local/share/pinyintab/activation.sh" ]] || fail "activation helper was not installed"
+[[ -f "$HOME/.local/share/pinyintab/common.sh" ]] || fail "shared entry is missing"
 [[ -f "$HOME/.local/share/pinyintab/commands.sh" ]] || fail "command list was not installed"
 [[ -x "$HOME/.local/share/pinyintab/uninstall.sh" ]] || fail "installed uninstaller is missing"
 [[ -x "$HOME/.local/share/pinyintab/update.sh" ]] || fail "installed updater is missing"

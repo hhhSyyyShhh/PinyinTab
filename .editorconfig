@@ -13,7 +13,7 @@ max_line_length = 80
 insert_final_newline = true
 case_indent = true
 
-[shell/activation.sh]
+[shell/{activation,commands,common}.sh]
 language_dialect = bash
 
 [*.py]

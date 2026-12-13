@@ -3,7 +3,6 @@ typeset -gA _pinyintab_saved_keys _pinyintab_tab_widgets
 typeset -g _pinyintab_language=auto
 typeset -g _pinyintab_query_buffer='' _pinyintab_result_buffer=''
 typeset -gi _pinyintab_query_cursor=0 _pinyintab_result_cursor=0
-typeset -gi _pinyintab_snapshot_valid=0 _pinyintab_did_complete=0
 
 # 记下输入再调用原来的补全按键。
 # Remember the query and invoke the original Tab widget.
