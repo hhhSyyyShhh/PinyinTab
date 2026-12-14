@@ -146,7 +146,7 @@ PinyinTab 补全：python3 ceshi.py<Tab> → python3 测试.py
 
 Linux Release 在 Ubuntu 22.04、Ubuntu 24.04 与 CentOS Stream 9 上执行同一归档的安装和补全测试，运行时基线为 glibc 2.34。平台差异主要存在于 Shell 补全 API、安装配置文件和二进制目标格式，不在拼音匹配算法本身。
 
-## Request flow in 0.7.0
+## Request flow in 0.6.5
 
 Both shell adapters locate their own directory and load `shell/common.sh`.
 This shared entry initializes state, loads `commands.sh` and `activation.sh`,

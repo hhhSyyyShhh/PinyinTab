@@ -118,7 +118,7 @@ cd PinyinTab
 
 Open a new terminal or reconnect via SSH, then run `ptab on` and `ptab status`.
 
-### Custom options (v0.7.0 source build)
+### Custom options (v0.6.5 source build)
 
 Set `PINYINTAB_EXTRA_COMMANDS=(myviewer)` before loading PinyinTab. Open a new
 shell and run `ptab on`. Add these lines to `~/.config/pinyintab/rules.conf`

@@ -204,7 +204,7 @@ Zsh 请把文件名换成 `pinyintab.zsh`。如果安装时指定了 `--no-modif
 
 SHA-256 用于完整性校验，安装包及校验文件仍应来自可信来源。
 
-### 让自己的命令按参数补全（v0.7.0 源码版）
+### 让自己的命令按参数补全（v0.6.5 源码版）
 
 假设当前目录有 `说明.txt` 和 `说明资料/`。在 Bash 或 Zsh 启动文件的 PinyinTab 加载行**之前**加入 `PINYINTAB_EXTRA_COMMANDS=(myviewer)`，然后新开终端并运行 `ptab on`。把 `myviewer` 换成你的命令名。
 
