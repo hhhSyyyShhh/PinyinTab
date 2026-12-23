@@ -6,7 +6,7 @@
 
 中文路径拼音补全：输入拼音，按 Tab，转换为中文路径。 | Type Pinyin, press Tab, complete the Chinese path.
 
-[English](README.en.md) · [安装](#安装) · [使用](#使用) · [中英文切换](#中英文候选切换) · [兼容范围](#兼容范围)
+[English](README.en.md) · [安装](#安装) · [更新](#更新已安装版本) · [旧版卸载重装](#旧版卸载重装) · [使用](#使用) · [中英文切换](#中英文候选切换) · [兼容范围](#兼容范围)
 
 [![CI](https://github.com/hhhSyyyShhh/PinyinTab/actions/workflows/ci.yml/badge.svg)](https://github.com/hhhSyyyShhh/PinyinTab/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/hhhSyyyShhh/PinyinTab?display_name=tag)](https://github.com/hhhSyyyShhh/PinyinTab/releases)
@@ -80,7 +80,7 @@ bash install-online.sh
 ptab version
 ```
 
-该命令显示已安装版本。v0.6.1 起支持 `ptab update`；更早版本需先按本页步骤升级一次。
+该命令显示已安装版本。v0.6.1 起支持 `ptab update`；更早版本请看[旧版卸载重装](#旧版卸载重装)。
 
 **第 6 步：手动开启补全。** 普通安装默认关闭，不会自动接管每个新终端。
 
@@ -132,17 +132,17 @@ bash install-online.sh --enable-on-startup
 <summary>Apple 芯片 Mac 手动安装</summary>
 
 ```zsh
-shasum -a 256 -c pinyintab-v0.6.4-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c pinyintab-v0.6.5-aarch64-apple-darwin.tar.gz.sha256
 ```
 
 必须显示 `OK`；否则不要解压安装。
 
 ```zsh
-tar -xzf pinyintab-v0.6.4-aarch64-apple-darwin.tar.gz
+tar -xzf pinyintab-v0.6.5-aarch64-apple-darwin.tar.gz
 ```
 
 ```zsh
-cd pinyintab-v0.6.4-aarch64-apple-darwin
+cd pinyintab-v0.6.5-aarch64-apple-darwin
 ```
 
 ```zsh
@@ -165,17 +165,17 @@ ptab status
 <summary>Ubuntu / CentOS Stream 9 x86_64 手动安装</summary>
 
 ```bash
-sha256sum -c pinyintab-v0.6.4-x86_64-unknown-linux-gnu.tar.gz.sha256
+sha256sum -c pinyintab-v0.6.5-x86_64-unknown-linux-gnu.tar.gz.sha256
 ```
 
 必须显示 `OK`；否则不要解压安装。
 
 ```bash
-tar -xzf pinyintab-v0.6.4-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf pinyintab-v0.6.5-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 ```bash
-cd pinyintab-v0.6.4-x86_64-unknown-linux-gnu
+cd pinyintab-v0.6.5-x86_64-unknown-linux-gnu
 ```
 
 ```bash
@@ -206,7 +206,7 @@ Zsh 请把文件名换成 `pinyintab.zsh`。如果安装时指定了 `--no-modif
 
 SHA-256 用于完整性校验，安装包及校验文件仍应来自可信来源。
 
-### 让自己的命令按参数补全（v0.6.5 源码版）
+### 让自己的命令按参数补全（v0.6.5 起）
 
 假设当前目录有 `说明.txt` 和 `说明资料/`。在 Bash 或 Zsh 启动文件的 PinyinTab 加载行**之前**加入 `PINYINTAB_EXTRA_COMMANDS=(myviewer)`，然后新开终端并运行 `ptab on`。把 `myviewer` 换成你的命令名。
 
@@ -252,6 +252,49 @@ ptab on
 
 更新不改 `.bashrc` / `.zshrc`，保留原来的手动或自动启用设置。下载临时文件和成功替换的旧安装副本会清理；个人配置、项目、手动下载的安装包不会删除。若遇到断电、强制终止或磁盘故障导致回滚失败，会保留恢复目录并报告位置，不继续清理备份。更新仍需要能访问 GitHub；失败时可用上面的手动安装方式。
 
+### 旧版卸载重装
+
+先运行 `ptab version` 看版本。**v0.6.1 及以上**直接用 [`ptab update`](#更新已安装版本)，一般不用卸载。**v0.6.0 及更早版本**（例如 v0.4.2）没有更新命令，可以按下面的步骤重装。
+
+以下适用于默认安装位置 `~/.local`。请使用当初安装的账号操作。如果以前指定过 `PINYINTAB_INSTALL_ROOT`，先把它设回原来的安装路径。使用 Oh My Zsh 手动加载插件的用户还需检查自己的插件列表。
+
+**第一步，卸载旧版。** 下列三种方法选一种。卸载会移除程序和安装脚本写入的启动配置，建议先备份自己修改过的 `.bashrc` 或 `.zshrc`。
+
+- 如果安装目录里有卸载脚本，直接运行下方命令。
+
+```bash
+bash "$HOME/.local/share/pinyintab/uninstall.sh"
+```
+
+- 如果提示找不到脚本，且还留着原安装包，进入解压后包含 `install.sh` 的目录再运行下方命令。v0.4.2 的卸载脚本就在这里。
+
+```bash
+bash ./uninstall.sh
+```
+
+- 如果原安装包也删了，可以从本项目的 v0.6.5 标签下载卸载脚本。下载成功后，先查看脚本，确认安装位置再执行。
+
+```bash
+curl --proto '=https' --tlsv1.2 -fL https://raw.githubusercontent.com/hhhSyyyShhh/PinyinTab/v0.6.5/uninstall.sh -o pinyintab-uninstall.sh
+```
+
+```bash
+cat pinyintab-uninstall.sh
+bash pinyintab-uninstall.sh
+```
+
+**第二步，重新安装。** 关闭旧终端，服务器用户重新连接 SSH。按[预编译版本](#预编译版本)下载并运行最新安装脚本。安装完成后再打开一个新终端，或再次连接 SSH，让新脚本生效。
+
+**第三步，检查版本并开启补全。**
+
+```bash
+ptab version
+ptab on
+ptab status
+```
+
+确认版本为 0.6.5 或更新，状态为 `ON`。如果仍显示旧版本，用 `type -a ptab` 检查是否还加载了其他位置的脚本或程序。
+
 ### 从源码安装
 
 只有源码构建需要 Rust 1.66 或更新版本：
@@ -275,7 +318,7 @@ git clone https://github.com/hhhSyyyShhh/PinyinTab.git \
 
 ### 卸载
 
-运行已安装的卸载器：
+旧版本找不到卸载脚本时，请看[旧版卸载重装](#旧版卸载重装)。当前版本默认安装后，运行下面的命令。
 
 ```bash
 bash "$HOME/.local/share/pinyintab/uninstall.sh"

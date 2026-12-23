@@ -170,4 +170,4 @@ are outside this three-column format.
 
 `src/completion/mod.rs` filters directory entries and tries the real name
 before full Pinyin, initials and mixed input. The shell inserts real paths.
-See the [custom option examples](../README.en.md#custom-options-v070-source-build).
+See the [custom option examples](../README.en.md#custom-options-v065).
