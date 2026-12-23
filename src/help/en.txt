@@ -48,7 +48,8 @@ Language selection (Bash 5 / Zsh, while completion is ON):
   At a complete name, Ctrl+X then e/c selects existing whole-name counterparts.
   Example: 测试.py -> Ctrl+X, then e -> cs.py (when it exists uniquely).
   Multiple candidates still require refinement; the plugin does not guess.
-  Updates preserve startup settings. Reopen the terminal after updating.
+  Installed Bash/Zsh wrappers reload this shell after an upgrade.
+  Other open shells keep their loaded scripts. Startup settings are preserved.
   Manually downloaded archives are not automatically deleted.
 
 Advanced interfaces:

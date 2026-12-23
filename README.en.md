@@ -151,9 +151,14 @@ to the original prefix first. Open a new shell, follow the [prebuilt installatio
 steps, then reconnect or reopen your terminal and run `ptab version`, `ptab on`
 and `ptab status`.
 
-Starting with v0.6.1, run `ptab update`, then reopen the terminal and run
-`ptab version` and `ptab on`. Older versions must first be upgraded once using
-the installer. Updates verify SHA-256 and the staged binary, never downgrade,
+Starting with v0.6.1, run `ptab update`. Installed Bash and Zsh functions
+loaded from v0.6.6 or later refresh the current shell after an upgrade and
+preserve its completion mode. Check with `ptab version` and `ptab status`.
+When upgrading from an earlier wrapper, reopen the shell once or follow
+the [in-session reload steps](README.md#更新已安装版本). Other open shells,
+direct binary invocations and separate plugin checkouts require a manual reload.
+
+Updates verify SHA-256 and the staged binary, never downgrade,
 and attempt rollback if replacement checks fail. Startup configuration and
 personal files are preserved. Temporary downloads and successful transaction
 backups are removed, not manually downloaded archives. Recovery failures retain
@@ -220,7 +225,7 @@ ptab off      # restore the previous completers
 ptab status   # show shell integration state
 ptab doctor   # show version, platform, architecture, shell, and state
 ptab version
-ptab update   # update an installed release, then reopen the terminal
+ptab update   # upgrade an installed release in this shell
 ptab --help   # commands, options, examples, and scope notes
 ptab help zh  # Chinese help
 ```

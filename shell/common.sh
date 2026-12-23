@@ -18,6 +18,46 @@ source "$_pinyintab_dir/commands.sh" || return 1
 # shellcheck source=shell/activation.sh
 source "$_pinyintab_dir/activation.sh" || return 1
 
+# 在当前窗口卸下旧按键，再加载新脚本。共享开关由新脚本读取。
+# Restore original bindings before sourcing the new integration in this shell.
+_pinyintab_reload() {
+  local entry="$1" was_local="$_pinyintab_local"
+  if [[ "$_pinyintab_active" == 1 ]]; then
+    _pinyintab_disable || return 1
+  fi
+
+  source "$entry" || return 1
+  _pinyintab_local="$was_local"
+  _pinyintab_sync
+}
+
+# 只有安装版发生升级时才刷新本窗口，源码插件仍由插件管理器维护。
+# Reload only after an installed release changes, leaving plugin checkouts alone.
+_pinyintab_update() {
+  local binary="$_pinyintab_binary" before after share entry
+  share="${binary%/bin/ptab}/share/pinyintab"
+  if [[ "$binary" != /*/bin/ptab || "$_pinyintab_dir" != /* ||
+    ! "$_pinyintab_dir" -ef "$share" ]]; then
+    "$binary" "$@"
+    return $?
+  fi
+
+  before="$("$binary" version)" || return $?
+  PINYINTAB_SHELL_RELOAD=1 "$binary" "$@" || return $?
+  after="$("$binary" version)" || return $?
+  [[ "$before" != "$after" ]] || return 0
+
+  case "$_pinyintab_shell" in
+    Bash) entry="$share/pinyintab.bash" ;;
+    Zsh) entry="$share/pinyintab.zsh" ;;
+  esac
+  if [[ ! -r "$entry" ]] || ! _pinyintab_reload "$entry"; then
+    echo "PinyinTab: updated on disk, but reload failed. Reopen this shell." >&2
+    return 1
+  fi
+  echo "PinyinTab: reloaded in this $_pinyintab_shell session."
+}
+
 # 按用户的指令开关补全或运行程序。
 # Handle shell state locally and forward other commands.
 ptab() {
@@ -63,7 +103,8 @@ ptab() {
     version | --version | -V)
       "$_pinyintab_binary" version
       ;;
-    alias | complete | complete-command | update)
+    update) _pinyintab_update "$@" ;;
+    alias | complete | complete-command)
       "$_pinyintab_binary" "$@"
       ;;
     help | --help | -h | '')
