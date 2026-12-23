@@ -86,6 +86,14 @@ ceshimulu/neibuwenjian
 
 显式请求另一语言组、且当前名称在已解析父目录中真实存在时，核心使用全名等价比较，而不是前缀扩展。中文名的全拼或首字母必须与非中文真实名称完整对应；比较保留数字、扩展名和非汉字部分。例如“测试1.py”对应 `cs1.py` / `ceshi1.py`，不对应 `cs2.py`。普通 Tab 的完整名称优先级不变。显式选择有多个结果时，Shell 只展示候选并保留查询；没有对应项时也不改写。
 
+### v0.6.5 连续 Tab 选择目录
+
+Bash 5 和 Zsh 在普通补全得到多个目录、没有文件且末级查询非空时，记录下一次选择的位置。
+第一次仍由终端处理公共前缀。再次按 Tab 时，若命令行和光标与刚才的结果一致，恢复原查询并重新请求候选。
+例如输入 `cd ceshi` 后显示 `cd 测`，再次查询仍使用 `ceshi`，避免把「测量」也列入轮换。
+Shell 按返回顺序取一项，末项之后回到首项。继续输入子路径会开始新的查询。
+Bash 在读取词表前检查下标，空行上的 `COMP_CWORD=-1` 不会传给 Rust。
+
 ## 4. 自更新事务
 
 `ptab update` 只接受标准安装布局，源代码构建目录不会被静默替换。Rust 根据正在运行的可执行文件定位 `<prefix>/share/pinyintab/update.sh`，不从 PATH 猜测更新脚本。在线脚本检查稳定版、校验归档 SHA-256、限制归档成员路径并拒绝链接，确认二进制版本后才进入替换。
@@ -146,7 +154,7 @@ PinyinTab 补全：python3 ceshi.py<Tab> → python3 测试.py
 
 Linux Release 在 Ubuntu 22.04、Ubuntu 24.04 与 CentOS Stream 9 上执行同一归档的安装和补全测试，运行时基线为 glibc 2.34。平台差异主要存在于 Shell 补全 API、安装配置文件和二进制目标格式，不在拼音匹配算法本身。
 
-## Request flow in 0.7.0
+## Request flow in 0.6.5
 
 Both shell adapters locate their own directory and load `shell/common.sh`.
 This shared entry initializes state, loads `commands.sh` and `activation.sh`,
@@ -162,4 +170,4 @@ are outside this three-column format.
 
 `src/completion/mod.rs` filters directory entries and tries the real name
 before full Pinyin, initials and mixed input. The shell inserts real paths.
-See the [custom option examples](../README.en.md#custom-options-v070-source-build).
+See the [custom option examples](../README.en.md#custom-options-v065).

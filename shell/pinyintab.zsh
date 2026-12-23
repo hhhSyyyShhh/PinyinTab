@@ -63,6 +63,8 @@ _pinyintab_common_prefix() {
 # Collect and display matching paths in Zsh.
 _pinyintab_zsh_complete() {
   local output
+  local -i index=$_pinyintab_cycle
+  _pinyintab_cycle=0
   local -a candidates
   _pinyintab_did_complete=1
 
@@ -76,6 +78,15 @@ _pinyintab_zsh_complete() {
 
   # 每一行都是一个完整的文件名。
   candidates=("${(@f)output}")
+  # Zsh 的数组从 1 开始。重新查询后再取下一项。
+  if [[ $_pinyintab_language == auto && -n ${PREFIX##*/} ]] &&
+    (( ${#candidates} > 1 && ! ${#candidates:#*/} )); then
+    local -i count=${#candidates}
+    if ((index > 0)); then
+      candidates=("${candidates[1 + (index - 1) % count]}")
+    fi
+    _pinyintab_cycle=$((1 + index % count))
+  fi
   if _pinyintab_list_only "$PREFIX" "${candidates[@]}"; then
     _message -r "${(j:  :)candidates}"
     return 0

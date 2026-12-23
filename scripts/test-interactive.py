@@ -91,6 +91,7 @@ class Terminal:
     def probe(self, typed):
         self.send(typed + "\t\x18\x07")
         self.last_output = self.until(b"__BUFFER_BEGIN__\r\n")
+        assert b"bad array subscript" not in self.last_output, self.last_output
         return self.until(b"\r\n__BUFFER_END__").decode().strip()
 
     # 关闭测试终端并回收子进程。
@@ -150,7 +151,21 @@ def main():
         (config / "rules.conf").write_text(
             "myviewer --label text\nmyviewer --input file\nmyviewer --cache dir\n"
         )
+        # 两个同音目录和一个不匹配的目录，防止回填公共前缀后扩大范围。
+        # Re-query the original word, not the broader shared prefix.
+        for name in ["测视", "测试", "测量", "城市", "程式"]:
+            (root / "demo" / name).mkdir(parents=True)
+        (root / "demo" / "测试" / "资料").mkdir()
         cases = [
+            ("cd demo/ceshi", "cd demo/测"),
+            ("cd demo/ceshi\t", "cd demo/测视/"),
+            ("cd demo/ceshi\t\t", "cd demo/测试/"),
+            ("cd demo/ceshi\t\t\t", "cd demo/测视/"),
+            ("cd demo/ceshi\t\t\tziliao", "cd demo/测试/资料/"),
+            ("cd demo/cs\t", "cd demo/城市/"),
+            ("cd demo/ceshi\t\t\x18c", "cd demo/测"),
+            ("cd demo/chengshi\t", "cd demo/城市/"),
+            ("cd demo/chengshi\t\t", "cd demo/程式/"),
             ("myviewer --username shuoming", "myviewer --username shuoming"),
             ("myviewer --label shuoming", "myviewer --label shuoming"),
             ("myviewer --input shuoming", "myviewer --input 说明.txt"),
@@ -202,6 +217,8 @@ def main():
                 "tee",
             ]
         ]
+        if suffix == "bash":
+            cases.insert(0, ("", ""))
         try:
             for typed, expected in cases:
                 actual = terminal.probe(typed)

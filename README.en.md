@@ -34,7 +34,11 @@ python3 九九乘法表.py
 - Complete real names take precedence over prefix/Pinyin expansion.
 - Tab prefers non-Han names; Control+X then c/e explicitly selects either group.
 - Complete Chinese names can select existing full-Pinyin/initial counterparts without a previous Tab query.
-- Multiple candidates within a group still require refinement, never guessing.
+- In Bash 5 and Zsh, when a nonempty name matches several directories and no
+  files, Tab completes normally first. Press Tab again to cycle and Enter to
+  accept. With only 测视 and 测试, `cd ceshi` goes from `cd 测` to `cd 测视/`,
+  then `cd 测试/`, then back to `cd 测视/`. Typing starts a new query.
+- File candidates and explicit language selection still allow refinement.
 - Command-aware directory, file, and Java class completion.
 - Reversible `ptab on` / `ptab off` integration that restores previous completers.
 - One Rust core shared by Linux Bash and macOS Zsh.
@@ -118,7 +122,7 @@ cd PinyinTab
 
 Open a new terminal or reconnect via SSH, then run `ptab on` and `ptab status`.
 
-### Custom options (v0.7.0 source build)
+### Custom options (v0.6.5)
 
 Set `PINYINTAB_EXTRA_COMMANDS=(myviewer)` before loading PinyinTab. Open a new
 shell and run `ptab on`. Add these lines to `~/.config/pinyintab/rules.conf`
@@ -137,6 +141,15 @@ and `path` allows both. By default `--username`, `--port`, `--password`,
 `--timeout` and `--count` take text. A standalone `--` ends option matching.
 
 ### Update
+
+For v0.6.0 and earlier, including v0.4.2, use the original install account.
+For a default installation, run `bash "$HOME/.local/share/pinyintab/uninstall.sh"`.
+If it is missing, run `bash ./uninstall.sh` from the extracted old archive.
+If you no longer have it, download and inspect the [v0.6.5 uninstaller](https://raw.githubusercontent.com/hhhSyyyShhh/PinyinTab/v0.6.5/uninstall.sh)
+before running it. For a custom installation, set `PINYINTAB_INSTALL_ROOT`
+to the original prefix first. Open a new shell, follow the [prebuilt installation](#prebuilt-release)
+steps, then reconnect or reopen your terminal and run `ptab version`, `ptab on`
+and `ptab status`.
 
 Starting with v0.6.1, run `ptab update`, then reopen the terminal and run
 `ptab version` and `ptab on`. Older versions must first be upgraded once using
