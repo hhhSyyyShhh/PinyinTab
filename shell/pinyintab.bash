@@ -16,13 +16,19 @@ source "$_pinyintab_dir/keybindings.bash" || return 1
 # 把当前命令交给程序并收集补全结果。
 # Collect completion results for the current Bash word.
 _pinyintab_complete() {
+  # 空行可能没有当前词。先验证编号，再访问数组。
+  COMPREPLY=()
+  if [[ ! ${COMP_CWORD-} =~ ^(0|[1-9][0-9]*)$ ]] ||
+    ((COMP_CWORD >= ${#COMP_WORDS[@]})); then
+    _pinyintab_next_language=auto
+    return 0
+  fi
   local current="${COMP_WORDS[COMP_CWORD]}"
   local language="$_pinyintab_next_language"
   local candidate
 
   _pinyintab_next_language=auto
   _pinyintab_did_complete=1
-  COMPREPLY=()
   if [[ ! -x "$_pinyintab_binary" ]]; then
     return 0
   fi
@@ -32,6 +38,9 @@ _pinyintab_complete() {
     COMPREPLY+=("$candidate")
   done < <(_pinyintab_request "$language")
 
+  if [[ "$language" == auto ]]; then
+    _pinyintab_cycle_directories "$current"
+  fi
   _pinyintab_options "$current" "$language"
 }
 

@@ -34,7 +34,11 @@ python3 九九乘法表.py
 - Complete real names take precedence over prefix/Pinyin expansion.
 - Tab prefers non-Han names; Control+X then c/e explicitly selects either group.
 - Complete Chinese names can select existing full-Pinyin/initial counterparts without a previous Tab query.
-- Multiple candidates within a group still require refinement, never guessing.
+- In Bash 5 and Zsh, when a nonempty name matches several directories and no
+  files, Tab completes normally first. Press Tab again to cycle and Enter to
+  accept. With only 测视 and 测试, `cd ceshi` goes from `cd 测` to `cd 测视/`,
+  then `cd 测试/`, then back to `cd 测视/`. Typing starts a new query.
+- File candidates and explicit language selection still allow refinement.
 - Command-aware directory, file, and Java class completion.
 - Reversible `ptab on` / `ptab off` integration that restores previous completers.
 - One Rust core shared by Linux Bash and macOS Zsh.

@@ -4,16 +4,28 @@ typeset -g _pinyintab_language=auto
 typeset -g _pinyintab_query_buffer='' _pinyintab_result_buffer=''
 typeset -gi _pinyintab_query_cursor=0 _pinyintab_result_cursor=0
 
+typeset -gi _pinyintab_cycle=0
+
 # 记下输入再调用原来的补全按键。
 # Remember the query and invoke the original Tab widget.
 _pinyintab_zsh_tab() {
   local map="$KEYMAP" original
   _pinyintab_language=auto
-  _pinyintab_query_buffer="$BUFFER"
-  _pinyintab_query_cursor=$CURSOR
   _pinyintab_did_complete=0
-  original="${_pinyintab_tab_widgets[$map]:-${_pinyintab_tab_widgets[main]}}"
-  zle "$original"
+  if ((_pinyintab_snapshot_valid && _pinyintab_cycle)) &&
+    [[ "$LASTWIDGET" == _pinyintab_zsh_tab &&
+      "$BUFFER" == "$_pinyintab_result_buffer" &&
+      "$CURSOR" == "$_pinyintab_result_cursor" ]]; then
+    BUFFER="$_pinyintab_query_buffer"
+    CURSOR=$_pinyintab_query_cursor
+    zle _pinyintab_zsh_filtered
+  else
+    _pinyintab_cycle=0
+    _pinyintab_query_buffer="$BUFFER"
+    _pinyintab_query_cursor=$CURSOR
+    original="${_pinyintab_tab_widgets[$map]:-${_pinyintab_tab_widgets[main]}}"
+    zle "$original"
+  fi
   _pinyintab_result_buffer="$BUFFER"
   _pinyintab_result_cursor=$CURSOR
   _pinyintab_snapshot_valid=$_pinyintab_did_complete
@@ -36,6 +48,7 @@ _pinyintab_zsh_select() {
     _pinyintab_query_cursor=$CURSOR
   fi
   _pinyintab_did_complete=0
+  _pinyintab_cycle=0
   zle _pinyintab_zsh_filtered
   _pinyintab_result_buffer="$BUFFER"
   _pinyintab_result_cursor=$CURSOR

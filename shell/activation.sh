@@ -175,6 +175,7 @@ _pinyintab_policy_status() {
 # Refresh Bash state while preserving the previous exit status.
 _pinyintab_prompt_sync() {
   local previous_status=$?
+  _pinyintab_snapshot_valid=0
   _pinyintab_sync || :
   return "$previous_status"
 }

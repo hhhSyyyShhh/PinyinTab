@@ -129,6 +129,15 @@ export PINYINTAB_BINARY="$binary"
 # shellcheck source=../shell/pinyintab.bash
 source "$project_dir/shell/pinyintab.bash"
 cd "$PINYINTAB_BASH_TEST_FIXTURE"
+# Bash 在空行上可能提供 -1，不能用它访问空数组。
+# Reject invalid word indices before reading the array.
+COMP_WORDS=()
+for COMP_CWORD in -1 0 1 ''; do
+  COMPREPLY=(stale)
+  _pinyintab_complete
+  [[ ${#COMPREPLY[@]} == 0 ]] || fail "invalid cursor kept stale replies"
+done
+
 COMP_WORDS=(python3 ce)
 COMP_CWORD=1
 _pinyintab_complete

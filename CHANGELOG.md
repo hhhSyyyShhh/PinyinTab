@@ -6,6 +6,9 @@ All notable changes to PinyinTab are documented here. The project follows Semant
 
 ### Completion and installation
 
+- Cycle directory-only matches with repeated Tab in Bash 5 and Zsh.
+- Skip invalid Bash word indices before accessing COMP_WORDS on an empty line.
+
 - Share command registration between Bash and Zsh via `shell/commands.sh`.
 - Classify common non-path options and support per-command rules in `rules.conf`.
 - Show both a new-session check and the exact command to load this session.

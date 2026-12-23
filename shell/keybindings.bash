@@ -10,22 +10,47 @@ _pinyintab_query_line=''
 _pinyintab_query_point=0
 _pinyintab_result_line=''
 _pinyintab_result_point=0
+_pinyintab_cycle=-1
+_pinyintab_cycle_index=-1
 
 # 记下原始输入，切换语言时按需还原。
 # Save or restore input before completing.
 _pinyintab_readline_before() {
   local language="$1"
-  if [[ "$language" != auto && "$_pinyintab_snapshot_valid" == 1 &&
+  _pinyintab_cycle_index=-1
+  if [[ "$_pinyintab_snapshot_valid" == 1 &&
+    ( "$language" != auto || $_pinyintab_cycle -ge 0 ) &&
     "$READLINE_LINE" == "$_pinyintab_result_line" &&
     "$READLINE_POINT" == "$_pinyintab_result_point" ]]; then
     READLINE_LINE="$_pinyintab_query_line"
     READLINE_POINT=$_pinyintab_query_point
+    if [[ "$language" == auto ]]; then
+      _pinyintab_cycle_index=$_pinyintab_cycle
+    fi
   else
     _pinyintab_query_line="$READLINE_LINE"
     _pinyintab_query_point=$READLINE_POINT
   fi
+  _pinyintab_cycle=-1
   _pinyintab_next_language="$language"
   _pinyintab_did_complete=0
+}
+
+# 首次保留公共前缀，再按 Tab 时只把选中的目录交给 Readline。
+# Keep normal first completion, then select one directory per repeated Tab.
+_pinyintab_cycle_directories() {
+  local index=$_pinyintab_cycle_index count=${#COMPREPLY[@]} path
+  _pinyintab_cycle_index=-1
+  [[ -n ${1##*/} ]] || return 0
+  ((count > 1)) || return 0
+  for path in "${COMPREPLY[@]}"; do
+    [[ "$path" == */ ]] || return 0
+  done
+
+  if ((index >= 0)); then
+    COMPREPLY=("${COMPREPLY[index % count]}")
+  fi
+  _pinyintab_cycle=$(( (index + 1) % count ))
 }
 
 # 按下补全键时选用自动模式。
