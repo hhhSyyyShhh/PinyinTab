@@ -153,7 +153,9 @@ if [[ -n "$update_version" ]]; then
   printf '%s\n' '[4/4] Replacing the installed version...' >&2
   bash "$package/apply-update.sh" "$package"
   echo "Updated to PinyinTab ${tag#v}. Temporary downloads and the old managed installation were removed."
-  echo 'Restart the terminal (or reconnect SSH), then run: ptab version; ptab on'
+  if [[ "${PINYINTAB_SHELL_RELOAD:-0}" != 1 ]]; then
+    echo 'Restart the terminal (or reconnect SSH), then run: ptab version; ptab on'
+  fi
 else
   printf '%s\n' '[4/4] Installing PinyinTab...' >&2
   "$package/install.sh" "$@"

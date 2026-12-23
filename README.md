@@ -132,17 +132,17 @@ bash install-online.sh --enable-on-startup
 <summary>Apple 芯片 Mac 手动安装</summary>
 
 ```zsh
-shasum -a 256 -c pinyintab-v0.6.5-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c pinyintab-v0.6.6-aarch64-apple-darwin.tar.gz.sha256
 ```
 
 必须显示 `OK`；否则不要解压安装。
 
 ```zsh
-tar -xzf pinyintab-v0.6.5-aarch64-apple-darwin.tar.gz
+tar -xzf pinyintab-v0.6.6-aarch64-apple-darwin.tar.gz
 ```
 
 ```zsh
-cd pinyintab-v0.6.5-aarch64-apple-darwin
+cd pinyintab-v0.6.6-aarch64-apple-darwin
 ```
 
 ```zsh
@@ -165,17 +165,17 @@ ptab status
 <summary>Ubuntu / CentOS Stream 9 x86_64 手动安装</summary>
 
 ```bash
-sha256sum -c pinyintab-v0.6.5-x86_64-unknown-linux-gnu.tar.gz.sha256
+sha256sum -c pinyintab-v0.6.6-x86_64-unknown-linux-gnu.tar.gz.sha256
 ```
 
 必须显示 `OK`；否则不要解压安装。
 
 ```bash
-tar -xzf pinyintab-v0.6.5-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf pinyintab-v0.6.6-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 ```bash
-cd pinyintab-v0.6.5-x86_64-unknown-linux-gnu
+cd pinyintab-v0.6.6-x86_64-unknown-linux-gnu
 ```
 
 ```bash
@@ -240,15 +240,28 @@ ptab update
 
 从 v0.6.3 起，交互终端会显示检查、下载、校验和替换四个阶段，下载时有单行进度条。遇到 HTTP/2 传输错误会改用 HTTP/1.1 重试一次，仍通过 HTTPS 下载。
 
-更新成功后，**关闭并重新打开终端**（SSH 重新连接），再依次执行：
+**当前窗口已加载 v0.6.6 或更新的安装版脚本时**，升级成功会显示 `reloaded in this Bash session` 或 `reloaded in this Zsh session`。当前窗口可以直接继续用，无需重连 SSH。补全原来开着就保持开启，原来关着也不会自动开启。可以用以下命令检查。
 
 ```bash
 ptab version
+ptab status
 ```
 
+**首次从 v0.6.5 或更早版本升级**时，旧脚本还不会自动重载。`ptab version` 显示的是磁盘上的程序版本。要在当前连接中立即启用新版，可在更新成功后按所用 Shell 执行下面一组命令（默认安装路径，适用于原先已开启补全的窗口）。
+
+Bash：
+
 ```bash
-ptab on
+_pinyintab_disable && source "$HOME/.local/share/pinyintab/pinyintab.bash" && ptab on
 ```
+
+Zsh：
+
+```zsh
+_pinyintab_disable && source "$HOME/.local/share/pinyintab/pinyintab.zsh" && ptab on
+```
+
+也可以重新打开终端或重新连接 SSH。其他已打开的会话不会被同步刷新。直接执行二进制程序、在子 Shell 里更新或使用独立的插件仓库时，需要在原窗口重新加载相应脚本。
 
 更新不改 `.bashrc` / `.zshrc`，保留原来的手动或自动启用设置。下载临时文件和成功替换的旧安装副本会清理；个人配置、项目、手动下载的安装包不会删除。若遇到断电、强制终止或磁盘故障导致回滚失败，会保留恢复目录并报告位置，不继续清理备份。更新仍需要能访问 GitHub；失败时可用上面的手动安装方式。
 
@@ -293,7 +306,7 @@ ptab on
 ptab status
 ```
 
-确认版本为 0.6.5 或更新，状态为 `ON`。如果仍显示旧版本，用 `type -a ptab` 检查是否还加载了其他位置的脚本或程序。
+确认版本为 0.6.6 或更新，状态为 `ON`。如果仍显示旧版本，用 `type -a ptab` 检查是否还加载了其他位置的脚本或程序。
 
 ### 从源码安装
 
@@ -359,7 +372,7 @@ ptab off                # 关闭当前终端的补全，取消共享开启
 ptab status             # 查看当前终端的补全状态和开启方式
 ptab doctor   # 查看版本、系统、架构、Shell 和状态
 ptab version
-ptab update   # 检查并更新已安装版本；成功后重开终端
+ptab update   # 检查并升级安装版，当前窗口加载新版脚本后支持自动刷新
 ptab --help   # 命令、选项、示例与使用边界（默认英文）
 ptab help zh  # 中文帮助
 ```

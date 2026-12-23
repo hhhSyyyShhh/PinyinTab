@@ -9,6 +9,13 @@ All notable changes to PinyinTab are documented here. The project follows Semant
 - Configurable polyphonic phrase dictionary.
 - Fish integration and additional release architectures.
 
+## [0.6.6] - 2026-12-23
+
+- Reload the installed Bash or Zsh integration after a successful upgrade in
+  the calling shell. Keep the previous activation mode and original bindings.
+- Skip the reload on failed or redundant updates. Users upgrading from an older
+  wrapper still need to reload it once.
+
 ## [0.6.5] - 2026-12-23
 
 ### Completion and installation

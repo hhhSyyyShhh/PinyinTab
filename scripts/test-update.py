@@ -262,10 +262,80 @@ def run_case(
         CHECKS += 1
 
 
+# 更新前覆盖一个函数，只有在同一个 Shell 重读脚本时才会恢复。
+# An old function disappears only if the calling shell sources the new files.
+def check_reload(shell, mode, outcome):
+    global CHECKS
+    with tempfile.TemporaryDirectory(prefix="ptab reload ") as directory:
+        root = Path(directory)
+        prefix, env, _ = fixture(
+            root,
+            tag="v0.0.1" if outcome == "unchanged" else "v99.0.0",
+            bad_hash=outcome == "failed",
+        )
+        share = prefix / "share/pinyintab"
+        shutil.copytree(PROJECT / "shell", share, dirs_exist_ok=True)
+        shutil.copy2(PROJECT / "scripts/install-online.sh", share / "update.sh")
+        shutil.copy2(PROJECT / "target/release/ptab", prefix / "bin/ptab")
+        state = root / "home/.local/state"
+        env.update(
+            PINYINTAB_BINARY=str(prefix / "bin/ptab"),
+            XDG_STATE_HOME=str(state),
+            ZDOTDIR=env["HOME"],
+        )
+        if mode != "startup":
+            (state / "pinyintab/activation").write_text("off\n")
+        setup = """
+        if [ -n "${ZSH_VERSION-}" ]; then
+          bindkey '^Xc' beginning-of-line
+          before=$(bindkey '^Xc')
+        else
+          bind '"\\C-xc":beginning-of-line'
+          before=$(bind -p)
+        fi
+        source "$1" || exit 10
+        if [ "$2" = current ]; then ptab on || exit 11; fi
+        _pinyintab_policy_status() { echo OLD_WRAPPER; }
+        if ptab update; then
+          [ "$3" != failed ] || exit 12
+        else
+          [ "$3" = failed ] || exit 13
+        fi
+        ptab status
+        [ "$_pinyintab_mode" = "$2" ] || exit 14
+        ptab off || exit 15
+        if [ -n "${ZSH_VERSION-}" ]; then
+          [ "$before" = "$(bindkey '^Xc')" ] || exit 16
+        else
+          [ "$before" = "$(bind -p)" ] || exit 17
+        fi
+        """
+        flags = ["-f", "-ic"] if shell == "zsh" else ["--norc", "-ic"]
+        command = [
+            shell, *flags, setup, "test", str(share / f"pinyintab.{shell}"),
+            mode, outcome,
+        ]
+        result = subprocess.run(
+            command, env=env, capture_output=True, text=True, timeout=30
+        )
+        assert result.returncode == 0, (command, result.stdout, result.stderr)
+        assert ("OLD_WRAPPER" in result.stdout) == (outcome != "changed")
+        assert ("reloaded in this" in result.stdout) == (outcome == "changed")
+        assert "Restart the terminal" not in result.stdout
+        CHECKS += 1
+
+
 # 检查更新成功和失败时的处理。
 # Exercise successful and failed updates.
 def main():
     global CHECKS
+    for shell in ["bash", "zsh"]:
+        if not shutil.which(shell):
+            continue
+        for mode in ["current", "startup", "off"]:
+            check_reload(shell, mode, "changed")
+        for outcome in ["failed", "unchanged"]:
+            check_reload(shell, "current", outcome)
     run_case("verified update")
     run_case("interactive download uses curl progress bar", tty=True)
     run_case("same version", current="0.6.0", changed=False)
