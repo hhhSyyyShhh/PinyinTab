@@ -75,4 +75,16 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-assets/* --generate-notes --verify-tag
+        run: |
+          title="PinyinTab $GITHUB_REF_NAME"
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v heading="## $title" '
+            /^## / { selected = ($0 == heading); next }
+            selected { print }
+          ' docs/RELEASE_NOTES.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            printf '本版改动请参阅[更新日志](%s/%s/blob/%s/CHANGELOG.md)。\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" > "$notes"
+          fi
+          gh release create "$GITHUB_REF_NAME" release-assets/* \
+            --title "$title" --notes-file "$notes" --verify-tag

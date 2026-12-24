@@ -60,6 +60,11 @@ Maintenance releases increment the patch version: `0.6.2`, `0.6.3`, and so on.
 Minor versions are reserved for a larger feature or interface milestone.
 Published tags and assets are not reused or overwritten.
 
+Before tagging a release, add a section to [the release notes](docs/RELEASE_NOTES.md)
+using the exact heading `## PinyinTab vX.Y.Z`. Write short Chinese bullets about
+user-visible changes and any upgrade steps. Omit author mentions and PR lists.
+The workflow publishes that section or links to the tagged changelog if it is missing.
+
 Historical source imports retain their original version and program name.
 Record the archive source, file hashes, import date and verification scope;
 do not present an import date as the original publication date. Keep historical
