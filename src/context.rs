@@ -122,6 +122,16 @@ fn argument_filter(command: &str, before: &[String]) -> Option<EntryFilter> {
             Some(Rule::Path(filter)) => return Some(filter),
             None => {}
         }
+        // git 的 -m 因子命令而异。Scope message flags to the commit subcommand.
+        if command == "git"
+            && options.first().map(String::as_str) == Some("commit")
+            && matches!(
+                previous,
+                "-m" | "--message" | "--author" | "--date" | "--fixup"
+            )
+        {
+            return None;
+        }
         if needs_text(command, previous) {
             return None;
         }

@@ -71,6 +71,25 @@ pub(crate) fn option_rule(command: &str, option: &str) -> Option<Rule> {
     if let Some(rule) = user_rule(command, option) {
         return Some(rule);
     }
+    match (command, option) {
+        ("cp" | "mv" | "ln" | "install", "-t" | "--target-directory")
+        | ("tar", "-C" | "--directory")
+        | ("gcc" | "g++" | "clang" | "clang++", "-I" | "-L" | "-isystem")
+        | ("unzip", "-d")
+        | ("git", "-C") => return Some(Rule::Path(EntryFilter::Directories)),
+        ("cp" | "mv" | "ln" | "install", "-S" | "--suffix")
+        | ("tar", "--exclude" | "--transform")
+        | ("gcc" | "g++" | "clang" | "clang++", "-D" | "-U" | "-x")
+        | ("ssh" | "scp", "-o" | "-c")
+        | ("ssh", "-p" | "-l")
+        | ("scp", "-P")
+        | ("curl", "-H" | "--header" | "-u" | "--user" | "-A" | "--user-agent")
+        | ("docker", "--name" | "--label")
+        | ("ls", "--color" | "--time-style" | "--sort")
+        | ("mkdir", "-m" | "--mode")
+        | ("sort", "-S" | "--buffer-size") => return Some(Rule::Text),
+        _ => {}
+    }
     match option {
         "--username" | "--port" | "--password" | "--timeout" | "--count" => {
             Some(Rule::Text)

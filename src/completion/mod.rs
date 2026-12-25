@@ -61,6 +61,12 @@ pub fn complete_with_language(
         resolve_parent(current_directory, typed_parent)?;
     let reverse = reverse_lookup(&search_directory, typed_name, filter, language);
     let mut matches = Vec::new();
+    let mut fallback = Vec::new();
+    // 只对末级普通查询显式启用旧读音。Opt in for leaf queries only.
+    let allow_legacy = !reverse
+        && !typed_name.is_empty()
+        && std::env::var_os("PINYINTAB_READING_FALLBACK").as_deref()
+            == Some(std::ffi::OsStr::new("1"));
 
     for entry in fs::read_dir(search_directory)? {
         let Some(candidate) = read_entry(entry?, filter) else {
@@ -70,7 +76,8 @@ pub fn complete_with_language(
         if !language.accepts(name) || (typed_name.is_empty() && name.starts_with('.')) {
             continue;
         }
-        if !matches_query(name, typed_name, reverse) {
+        let primary = matches_query(name, typed_name, reverse);
+        if !(primary || allow_legacy && matches_legacy(name, typed_name)) {
             continue;
         }
 
@@ -81,9 +88,13 @@ pub fn complete_with_language(
         if name == typed_name {
             return Ok(vec![result]);
         }
-        matches.push((result, selection::contains_han(name)));
+        let output = if primary { &mut matches } else { &mut fallback };
+        output.push((result, selection::contains_han(name)));
     }
 
+    if matches.is_empty() {
+        matches = fallback;
+    }
     Ok(select_paths(matches, language, typed_name))
 }
 
@@ -160,6 +171,13 @@ fn matches_query(name: &str, typed: &str, reverse: bool) -> bool {
         return true;
     }
     mixed_candidate_matches(&NameMapper, name, typed)
+}
+
+/// 兼容逐字读音，且不覆盖正常候选。Match character-only aliases as a last resort.
+fn matches_legacy(name: &str, typed: &str) -> bool {
+    let aliases = NameMapper.transcribe(name, false);
+    pinyin_candidate_matches(&aliases.full, name, typed)
+        || pinyin_candidate_matches(&aliases.initials, name, typed)
 }
 
 /// 按语言筛选结果，再排序去重。

@@ -4,6 +4,11 @@ All notable changes to PinyinTab are documented here. The project follows Semant
 
 ## [Unreleased]
 
+### 0.6.7 review branch
+
+- Compile 266 phrase readings, preferring longer entries. Opt in to a character-only retry for unmatched leaf names.
+- Distinguish directory flags and text options in tools such as cp, gcc and tar. Cover option boundaries and actual Tab presses.
+
 ### Planned
 
 - Configurable polyphonic phrase dictionary.

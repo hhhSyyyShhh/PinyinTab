@@ -137,6 +137,8 @@ def main():
         (root / "说明.txt").write_text("hello\n")
         (root / "项目 说明.txt").write_text("hello\n")
         (root / "test").mkdir()
+        (root / "重新.txt").touch()
+        (root / "音乐会").mkdir()
         (root / "图片").mkdir()
         suffix = "zsh" if shell.endswith("zsh") else "bash"
         vi_mode = "--vi" in sys.argv[2:]
@@ -193,6 +195,10 @@ def main():
             ("find . -name shuoming", "find . -name shuoming"),
             ("chmod +x shuoming", "chmod +x 说明.txt"),
             ("head -n shuoming", "head -n shuoming"),
+            ("cat chongxin.txt", "cat 重新.txt"),
+            ("cp -S chongxin", "cp -S chongxin"),
+            ("gcc -D chongxin", "gcc -D chongxin"),
+            ("cp -t yinyuehui", "cp -t 音乐会/"),
             ("python3 -m shuoming", "python3 -m shuoming"),
             ("cd t", "cd test/"),
             ("cd tu", "cd 图片/"),

@@ -1,3 +1,4 @@
+use crate::pronunciation::phrase_reading;
 use pinyin::ToPinyin;
 
 /// Search aliases generated for one real filesystem name.
@@ -17,6 +18,11 @@ impl NameMapper {
     /// 把文件名转成全拼和首字母两种写法。
     /// Generate aliases without changing the real name on disk.
     pub fn aliases(&self, name: &str) -> Aliases {
+        self.transcribe(name, true)
+    }
+
+    /// 回退时跳过词组表。Skip phrase overrides for legacy queries.
+    pub(crate) fn transcribe(&self, name: &str, use_phrases: bool) -> Aliases {
         let mut full = String::new();
         let mut initials = String::new();
         let mut rest = name;
@@ -24,13 +30,14 @@ impl NameMapper {
         while !rest.is_empty() {
             // Phrase overrides are checked before individual characters because
             // some Chinese characters have context-dependent pronunciations.
-            if let Some((phrase, reading, abbreviated)) = phrase_reading(rest) {
-                full.push_str(reading);
-                initials.push_str(abbreviated);
-                rest = &rest[phrase.len()..];
-                continue;
+            if use_phrases {
+                if let Some((phrase, reading, abbreviated)) = phrase_reading(rest) {
+                    full.push_str(reading);
+                    initials.push_str(abbreviated);
+                    rest = &rest[phrase.len()..];
+                    continue;
+                }
             }
-
             let ch = rest.chars().next().expect("non-empty input");
             rest = &rest[ch.len_utf8()..];
             if let Some(reading) = ch.to_pinyin() {
@@ -47,20 +54,6 @@ impl NameMapper {
 
         Aliases { full, initials }
     }
-}
-
-/// 先查词组，选对多音字的读音。
-/// Return the longest known phrase reading at the beginning of `input`.
-fn phrase_reading(input: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    const READINGS: &[(&str, &str, &str)] = &[
-        ("重庆", "chongqing", "cq"),
-        ("银行", "yinhang", "yh"),
-        ("行长", "hangzhang", "hz"),
-    ];
-    READINGS
-        .iter()
-        .find(|(phrase, _, _)| input.starts_with(phrase))
-        .copied()
 }
 
 #[cfg(test)]
