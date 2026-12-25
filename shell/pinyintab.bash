@@ -118,7 +118,7 @@ _pinyintab_enable() {
     _pinyintab_saved_initial="$(complete -p -I 2>/dev/null || true)"
     complete -o bashdefault -o default -F _pinyintab_complete -I
   fi
-  complete -o bashdefault -o default -F _pinyintab_complete \
+  complete -o filenames -o bashdefault -o default -F _pinyintab_complete \
     "${_pinyintab_commands[@]}"
   _pinyintab_bash_install_keys
   _pinyintab_active=1

@@ -106,6 +106,24 @@ class Terminal:
         os.close(self.master)
 
 
+# 旧版 Bash 无法通过 READLINE_LINE 检查缓冲区，直接执行补全后的 cat。
+# Verify the actual argument boundary on Bash versions without READLINE_LINE.
+def check_legacy_bash_filename(shell, integration, binary):
+    with tempfile.TemporaryDirectory(prefix="pinyintab-bash-") as name:
+        root = Path(name)
+        (root / "实验 记录.txt").write_text("PTAB_SPACED_FILE\n", encoding="utf-8")
+        terminal = Terminal(shell, root, integration, binary)
+        try:
+            terminal.until(b"ptab> ")
+            terminal.send("cat shiyan\t\n")
+            output = terminal.until(b"ptab> ")
+            assert b"\r\nPTAB_SPACED_FILE\r\n" in output, output
+            terminal.send("exit\n")
+        finally:
+            terminal.close()
+    print("PASS: cat reads a completed filename containing a space")
+
+
 # 在真实终端逐项检查按键和补全结果。
 # Verify key handling in a real terminal.
 def main():
@@ -121,8 +139,9 @@ def main():
         if b"invalid option" in supported.stderr:
             if os.environ.get("PINYINTAB_TEST_INTEGRATION"):
                 raise SystemExit("FAIL: installed archive Tab suite requires Bash 5+")
+            check_legacy_bash_filename(shell, project / "shell/pinyintab.bash", binary)
             print(
-                "SKIP: command-position Tab requires Bash 5+ (macOS ships Bash 3.2); test Zsh here"
+                "SKIP: command-position Tab requires Bash 5+"
             )
             return
     with tempfile.TemporaryDirectory(prefix="pinyintab-interactive-") as name:
