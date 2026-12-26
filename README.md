@@ -132,17 +132,17 @@ bash install-online.sh --enable-on-startup
 <summary>Apple 芯片 Mac 手动安装</summary>
 
 ```zsh
-shasum -a 256 -c pinyintab-v0.6.6-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c pinyintab-v0.6.7-aarch64-apple-darwin.tar.gz.sha256
 ```
 
 必须显示 `OK`；否则不要解压安装。
 
 ```zsh
-tar -xzf pinyintab-v0.6.6-aarch64-apple-darwin.tar.gz
+tar -xzf pinyintab-v0.6.7-aarch64-apple-darwin.tar.gz
 ```
 
 ```zsh
-cd pinyintab-v0.6.6-aarch64-apple-darwin
+cd pinyintab-v0.6.7-aarch64-apple-darwin
 ```
 
 ```zsh
@@ -165,17 +165,17 @@ ptab status
 <summary>Ubuntu / CentOS Stream 9 x86_64 手动安装</summary>
 
 ```bash
-sha256sum -c pinyintab-v0.6.6-x86_64-unknown-linux-gnu.tar.gz.sha256
+sha256sum -c pinyintab-v0.6.7-x86_64-unknown-linux-gnu.tar.gz.sha256
 ```
 
 必须显示 `OK`；否则不要解压安装。
 
 ```bash
-tar -xzf pinyintab-v0.6.6-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf pinyintab-v0.6.7-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 ```bash
-cd pinyintab-v0.6.6-x86_64-unknown-linux-gnu
+cd pinyintab-v0.6.7-x86_64-unknown-linux-gnu
 ```
 
 ```bash
@@ -306,7 +306,7 @@ ptab on
 ptab status
 ```
 
-确认版本为 0.6.6 或更新，状态为 `ON`。如果仍显示旧版本，用 `type -a ptab` 检查是否还加载了其他位置的脚本或程序。
+确认版本为 0.6.7 或更新，状态为 `ON`。如果仍显示旧版本，用 `type -a ptab` 检查是否还加载了其他位置的脚本或程序。
 
 ### 从源码安装
 
@@ -426,6 +426,14 @@ cd、Python、Java、Julia 等命令正常执行
 
 补全核心逐层解析父目录，只在结果安全时插入路径。模块结构与安全边界见[架构文档](docs/ARCHITECTURE.md)。
 
+## 多音字与命令参数
+
+构建时从 `data/polyphonic.tsv` 读取 266 条词组，按首字分组，同一位置优先匹配长词。例如 `chongxin.txt` 能查找“重新.txt”。表外按单字读音处理。
+
+如果还要用旧的逐字读音查询，执行 `export PINYINTAB_READING_FALLBACK=1`。仅当正常结果为空时，末段才采用逐字全拼或首字母候选。父目录不参与回退。执行 `unset PINYINTAB_READING_FALLBACK` 恢复默认。
+
+`cp -t` 后只列目录，`cp -S` 和 `gcc -D` 后保留文本。规则按独立词项判断。git、curl 等命令如需替换已有补全，可在加载前设置 `PINYINTAB_EXTRA_COMMANDS=(git curl)`。
+
 ## 开发
 
 ```bash
@@ -446,11 +454,3 @@ CI 会在 Ubuntu 和 macOS 上运行 Rust 与 Shell 测试、检查格式和 Cli
 ## 许可证
 
 PinyinTab 使用 [MIT License](LICENSE)。
-
-## 0.6.7 评阅分支
-
-构建时从 `data/polyphonic.tsv` 读取 266 条词组，按首字分组，同一位置优先匹配长词。例如 `chongxin.txt` 能查找“重新.txt”。表外按单字读音处理。
-
-如果还要用旧的逐字读音查询，执行 `export PINYINTAB_READING_FALLBACK=1`。仅当正常结果为空时，末段才采用逐字全拼或首字母候选。父目录不参与回退。执行 `unset PINYINTAB_READING_FALLBACK` 恢复默认。
-
-`cp -t` 后只列目录，`cp -S` 和 `gcc -D` 后保留文本。规则按独立词项判断。git、curl 等命令如需替换已有补全，可在加载前设置 `PINYINTAB_EXTRA_COMMANDS=(git curl)`。
