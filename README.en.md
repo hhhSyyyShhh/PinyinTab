@@ -297,6 +297,12 @@ CI runs Rust and Shell tests on Ubuntu and macOS, checks formatting and Clippy, 
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. User-visible changes belong in [CHANGELOG.md](CHANGELOG.md). Report potential path disclosure or Shell-injection vulnerabilities according to [SECURITY.md](SECURITY.md), not in a public issue.
 
+## Phrase readings and command arguments
+
+The build groups 266 phrases in `data/polyphonic.tsv` by first character. Longer matches win. For example, `chongxin.txt` finds `重新.txt`. Set `export PINYINTAB_READING_FALLBACK=1` to allow character-only full spelling or initials for a final component when normal matches are empty. Run `unset PINYINTAB_READING_FALLBACK` to restore the default. This never changes parent resolution.
+
+`cp -t` expects a directory, while `cp -S` and `gcc -D` take text. Rules operate on separate tokens. Commands such as git and curl require explicit registration with PINYINTAB_EXTRA_COMMANDS if you want to replace their own completion.
+
 ## License
 
 PinyinTab is released under the [MIT License](LICENSE).

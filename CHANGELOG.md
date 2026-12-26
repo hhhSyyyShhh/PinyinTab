@@ -9,6 +9,12 @@ All notable changes to PinyinTab are documented here. The project follows Semant
 - Configurable polyphonic phrase dictionary.
 - Fish integration and additional release architectures.
 
+## [0.6.7] - 2026-12-26
+
+- Compile 266 phrase readings, preferring longer entries. Opt in to a character-only retry for unmatched leaf names.
+- Distinguish directory flags and text options in tools such as cp, gcc and tar. Cover option boundaries and actual Tab presses.
+- Escape spaces in completed filenames on macOS Bash 3.2.
+
 ## [0.6.6] - 2026-12-23
 
 - Reload the installed Bash or Zsh integration after a successful upgrade in
